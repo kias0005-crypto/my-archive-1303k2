@@ -508,7 +508,7 @@
     <div class="modal-card">
       <div class="modal-title">📷 사진 찍어 자동 채우기 (Gemini AI)</div>
       <div class="modal-desc" id="ocr-target-desc">
-        카메라 촬영 또는 갤러리에서 사진을 선택하면, 적혀있는 달과 손글씨를 자동으로 인식해 이동·채워줍니다.
+        카메라 촬영 또는 갤러리에서 사진을 선택하면, 적혀있는 달과 날짜·손글씨를 자동으로 인식해 이동·채워줍니다.
       </div>
 
       <div class="api-box">
@@ -1006,7 +1006,7 @@
           wb.className = 'weather-btn' + (state.weather[k] === emoji ? ' selected' : '');
           wb.textContent = emoji;
           wb.onclick = (e) => {
-            e.stopPropagation(); // 날씨 클릭 시 상세 창 안 열리게
+            e.stopPropagation();
             pushHistory();
             state.weather[k] = (state.weather[k] === emoji) ? '' : emoji;
             saveState();
@@ -1046,7 +1046,7 @@
       document.getElementById('ocr-status').textContent = '';
       document.getElementById('ocr-status').className = 'ocr-status';
       const desc = state.tab === 'weekly'
-        ? `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 적혀있는 날짜와 손글씨를 인식해 채웁니다.`
+        ? `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 적혀있는 주간 날짜와 손글씨를 인식해 해당 주로 이동·채웁니다.`
         : `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 사진의 연·월을 자동으로 인식해 해당 달로 이동합니다.`;
       document.getElementById('ocr-target-desc').textContent = desc;
       document.getElementById('photo-modal').style.display = 'flex';
@@ -1074,7 +1074,7 @@
       return 1;
     }
 
-    /* 실제 Gemini API 사진 인식 (gemini-3.5-flash-lite + 연/월 자동 인식) */
+    /* 실제 Gemini API 사진 인식 (gemini-3.5-flash-lite + 먼슬리 연/월 및 위클리 주간 날짜 자동 인식) */
     async function runPhotoOCR() {
       const apiKey = (localStorage.getItem(API_KEY_STORAGE) || document.getElementById('api-key-input').value || '').trim();
       const fileInput = document.getElementById('photo-input');
@@ -1094,7 +1094,7 @@
 
       btn.disabled = true;
       status.className = 'ocr-status';
-      status.textContent = '⏳ AI가 사진 속 연·월과 손글씨를 읽고 있습니다...';
+      status.textContent = '⏳ AI가 사진 속 날짜와 손글씨를 읽고 있습니다...';
 
       try {
         const file = fileInput.files[0];
@@ -1103,17 +1103,19 @@
         const isWeekly = state.tab === 'weekly';
 
         const prompt = isWeekly
-          ? `이 이미지는 위클리 다이어리 페이지입니다. 이미지에 적힌 연도(year)와 월(month), 그리고 주 시작일(월요일, YYYY-MM-DD)을 먼저 파악하세요. 안 보이면 기준 주 시작일(${state.weekStart})을 사용하세요.
+          ? `이 이미지는 위클리 다이어리 페이지입니다. 이미지에 적힌 연도(year), 월(month), 그리고 이 페이지가 해당하는 주의 월요일 날짜(weekStart, YYYY-MM-DD 형식)를 가장 먼저 파악하세요. 날짜가 안 보이면 현재 기준(${state.weekStart})을 사용하세요.
 사진 속 손글씨 일정과 할 일을 읽고 반드시 아래 JSON 형식으로만 답하세요(다른 설명 금지).
 {
   "year": ${cur.y},
   "month": ${cur.m},
+  "weekStart": "YYYY-MM-DD",
   "routine": [{"text": "내용", "done": false}],
   "special": [{"text": "내용", "done": false}],
   "days": {
     "YYYY-MM-DD": [{"text": "내용", "done": false}]
   }
-}`
+}
+날짜 키는 반드시 YYYY-MM-DD 형식으로 맞추고, 체크 표시가 되어 있으면 done을 true로 하세요.`
           : `이 이미지는 먼슬리 다이어리(달력) 페이지입니다. 이미지에 적힌 연도(year)와 월(month)을 먼저 파악하세요(예: 1월이면 2027년 1월, 12월이면 2026년 12월 또는 2027년 12월). 안 보이면 현재 화면의 ${cur.y}년 ${cur.m}월을 기준으로 하세요.
 사진 속 날짜 칸의 손글씨 일정/메모를 모두 읽고 반드시 아래 JSON 형식으로만 답하세요(다른 설명 금지).
 {
@@ -1158,9 +1160,28 @@
           }
         }
 
+        // 위클리: 사진에서 인식된 weekStart 또는 첫 번째 날짜 기준으로 해당 주 자동 이동
+        let targetWeekStart = state.weekStart;
+        if (isWeekly) {
+          let detectedDateStr = parsed.weekStart;
+          if (!detectedDateStr && parsed.days && typeof parsed.days === 'object') {
+            detectedDateStr = Object.keys(parsed.days).sort()[0];
+          }
+          if (detectedDateStr && /^\d{4}-\d{2}-\d{2}$/.test(detectedDateStr)) {
+            const [dy, dm, dd] = detectedDateStr.split('-').map(Number);
+            const mon = weekMondayOf(new Date(dy, dm - 1, dd));
+            const clamped = mon < MIN_WEEK_START ? MIN_WEEK_START : (mon > MAX_WEEK_START ? MAX_WEEK_START : mon);
+            targetWeekStart = dateKey(clamped.getFullYear(), clamped.getMonth() + 1, clamped.getDate());
+            state.weekStart = targetWeekStart;
+            const mIdx = MONTHS.findIndex(item => item.y === clamped.getFullYear() && item.m === clamped.getMonth() + 1);
+            if (mIdx !== -1) state.monthIdx = mIdx;
+            movedLabel = ` (${targetWeekStart} 주간으로 이동됨)`;
+          }
+        }
+
         let added = 0;
         if (isWeekly) {
-          const wKey = state.weekStart;
+          const wKey = targetWeekStart;
           if (Array.isArray(parsed.routine)) {
             parsed.routine.forEach(it => added += appendTodo(`wr-${wKey}`, it.text, it.done));
           }
