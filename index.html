@@ -232,7 +232,7 @@
     }
     .split-divider { border-top: 1px dashed var(--line); margin: 2px 0; flex-shrink: 0; }
 
-    /* 위클리 양면 */
+    /* 위클리 양면 (고정 높이 + 클릭 시 상세창) */
     .spread {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -242,80 +242,82 @@
     }
     .page {
       padding: 14px;
-      min-height: 520px;
       display: flex;
       flex-direction: column;
     }
     .page-left { border-right: 1px solid var(--soft-line); }
     .weekly-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       border-top: 1.5px solid var(--line);
       border-left: 1px solid var(--line);
-      flex: 1;
     }
     .weekly-box {
       border-right: 1px solid var(--line);
       border-bottom: 1px solid var(--line);
-      padding: 8px;
+      padding: 7px;
       display: flex;
       flex-direction: column;
-      min-height: 180px;
+      height: 148px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #fff;
+      transition: background 0.12s;
     }
+    .weekly-box:hover, .weekly-box:active { background: #f4f2ec; }
     .weekly-box-title {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       margin-bottom: 4px;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      flex-shrink: 0;
     }
-    .underline-title { text-decoration: underline; text-underline-offset: 3px; margin-bottom: 6px; }
+    .underline-title { text-decoration: underline; text-underline-offset: 3px; margin-bottom: 3px; }
+    .weekly-split-half {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+      cursor: pointer;
+    }
     .weather-bar {
       display: flex;
-      gap: 4px;
-      margin-bottom: 6px;
+      gap: 3px;
+      margin-bottom: 5px;
       padding-bottom: 4px;
       border-bottom: 1px solid var(--soft-line);
+      flex-shrink: 0;
     }
     .weather-btn {
       border: 1px solid transparent;
       background: transparent;
-      font-size: 13px;
-      padding: 1px 3px;
+      font-size: 12px;
+      padding: 1px 2px;
       border-radius: 4px;
       cursor: pointer;
       opacity: 0.45;
     }
     .weather-btn.selected { opacity: 1; border-color: var(--line); background: #f0eee9; }
 
-    /* 체크리스트 아이템 */
+    /* 상세 모달 내 체크리스트 아이템 */
     .todo-list { display: flex; flex-direction: column; gap: 6px; flex: 1; }
-    .todo-item { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; }
+    .todo-item { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; }
     .todo-item input[type="checkbox"] { margin-top: 3px; cursor: pointer; flex-shrink: 0; }
     .todo-text {
       flex: 1;
       border: none;
       background: transparent;
-      font-size: 12px;
+      font-size: 13px;
       font-family: inherit;
       outline: none;
       color: var(--ink);
       min-width: 0;
     }
     .todo-text.done { text-decoration: line-through; color: var(--muted); }
-    .todo-del { border: none; background: transparent; color: #aaa; cursor: pointer; font-size: 14px; padding: 0 4px; flex-shrink: 0; }
-    .add-input {
-      width: 100%;
-      border: none;
-      border-top: 1px dashed #e2e0da;
-      background: transparent;
-      font-size: 12px;
-      padding: 6px 0 0;
-      outline: none;
-      color: var(--ink);
-      margin-top: auto;
-    }
+    .todo-del { border: none; background: transparent; color: #aaa; cursor: pointer; font-size: 15px; padding: 0 4px; flex-shrink: 0; }
     .page-footer { text-align: center; font-size: 10px; color: var(--muted); margin-top: 8px; letter-spacing: 0.5px; }
 
     /* 공통 모달 */
@@ -390,6 +392,7 @@
       .day-cell { height: 76px; padding: 2px; }
       .preview-item { font-size: 9px; padding: 1px 2px; }
       .holiday-name { display: none; }
+      .weekly-box { height: 132px; padding: 6px; }
     }
   </style>
 </head>
@@ -463,11 +466,12 @@
       <div class="page-footer">Ordinary Archive</div>
     </div>
 
-    <!-- 위클리 뷰 -->
+    <!-- 위클리 뷰 (고정 높이 + 클릭 시 상세창) -->
     <div id="view-weekly" class="spread" style="display:none;">
       <div class="page page-left">
         <div class="page-header">
           <div><span class="month-num" id="w-num">12</span><span class="header-title" id="w-title">December's Weekly Archives(2026)</span></div>
+          <span class="header-sub">칸을 눌러 상세 보기</span>
         </div>
         <div class="weekly-grid" id="weekly-left"></div>
       </div>
@@ -481,20 +485,20 @@
     </div>
   </div>
 
-  <!-- 날짜별 상세 일정 모달 -->
-  <div id="day-modal" class="modal-overlay" onclick="if(event.target===this) closeDayModal()">
+  <!-- 공통 상세 일정 모달 (먼슬리 + 위클리) -->
+  <div id="detail-modal" class="modal-overlay" onclick="if(event.target===this) closeDetailModal()">
     <div class="modal-card">
       <div class="modal-title">
-        <span id="day-modal-title">2026년 12월 1일</span>
-        <span id="day-modal-holiday" class="holiday-name" style="font-size:11px;"></span>
+        <span id="detail-modal-title">상세 일정</span>
+        <span id="detail-modal-holiday" class="holiday-name" style="font-size:11px;"></span>
       </div>
-      <div class="modal-body-scroll" id="day-modal-list"></div>
+      <div class="modal-body-scroll" id="detail-modal-list"></div>
       <div class="day-add-row">
-        <input type="text" id="day-modal-input" class="day-add-input" placeholder="새 일정 입력 후 추가..." onkeydown="if(event.key==='Enter') addDayModalTodo()" />
-        <button class="btn primary" onclick="addDayModalTodo()">추가</button>
+        <input type="text" id="detail-modal-input" class="day-add-input" placeholder="새 일정 입력 후 추가..." onkeydown="if(event.key==='Enter') addDetailModalTodo()" />
+        <button class="btn primary" onclick="addDetailModalTodo()">추가</button>
       </div>
       <div class="modal-actions">
-        <button class="btn" onclick="closeDayModal()">닫기</button>
+        <button class="btn" onclick="closeDetailModal()">닫기</button>
       </div>
     </div>
   </div>
@@ -565,7 +569,7 @@
     let enteredPin = '';
     let state = loadState();
     let historyStack = [];
-    let currentDayKey = null;
+    let currentDetailKey = null;
 
     function pushHistory() {
       historyStack.push(JSON.stringify({ todos: state.todos, weather: state.weather }));
@@ -582,7 +586,7 @@
       state.weather = prev.weather;
       saveState();
       renderAll();
-      if (currentDayKey) renderDayModalList();
+      if (currentDetailKey) renderDetailModalList();
       alert('직전 상태로 되돌렸습니다.');
     }
 
@@ -593,7 +597,7 @@
         state.weather = {};
         saveState();
         renderAll();
-        if (currentDayKey) renderDayModalList();
+        if (currentDetailKey) renderDetailModalList();
         alert('모든 일정이 깔끔하게 지워졌습니다.');
       }
     }
@@ -725,28 +729,26 @@
       document.getElementById('weekly-nav').style.display = isM ? 'none' : 'flex';
     }
 
-    /* 날짜 클릭 시 상세 모달 열기 */
-    function openDayModal(y, m, d) {
-      currentDayKey = dateKey(y, m, d);
-      const dow = (new Date(y, m - 1, d).getDay() + 6) % 7;
-      document.getElementById('day-modal-title').textContent = `${y}년 ${m}월 ${d}일 (${DAY_KO[dow]})`;
-      document.getElementById('day-modal-holiday').textContent = HOLIDAYS[currentDayKey] || '';
-      document.getElementById('day-modal-input').value = '';
-      renderDayModalList();
-      document.getElementById('day-modal').style.display = 'flex';
+    /* 공통 상세 모달 (먼슬리 + 위클리 공용) */
+    function openDetailModal(todoKey, titleText, holidayText = '') {
+      currentDetailKey = todoKey;
+      document.getElementById('detail-modal-title').textContent = titleText;
+      document.getElementById('detail-modal-holiday').textContent = holidayText;
+      document.getElementById('detail-modal-input').value = '';
+      renderDetailModalList();
+      document.getElementById('detail-modal').style.display = 'flex';
     }
 
-    function closeDayModal() {
-      document.getElementById('day-modal').style.display = 'none';
-      currentDayKey = null;
-      renderMonthly();
+    function closeDetailModal() {
+      document.getElementById('detail-modal').style.display = 'none';
+      currentDetailKey = null;
+      renderAll();
     }
 
-    function renderDayModalList() {
-      const container = document.getElementById('day-modal-list');
+    function renderDetailModalList() {
+      const container = document.getElementById('detail-modal-list');
       container.innerHTML = '';
-      const todoKey = `m-${currentDayKey}`;
-      const items = state.todos[todoKey] || [];
+      const items = state.todos[currentDetailKey] || [];
 
       if (items.length === 0) {
         container.innerHTML = '<div class="empty-msg">등록된 일정이 없습니다. 아래에서 추가해 보세요.</div>';
@@ -765,10 +767,10 @@
         cb.checked = !!item.done;
         cb.onchange = () => {
           pushHistory();
-          state.todos[todoKey][idx].done = cb.checked;
+          state.todos[currentDetailKey][idx].done = cb.checked;
           txt.classList.toggle('done', cb.checked);
           saveState();
-          renderMonthly();
+          renderAll();
         };
 
         const txt = document.createElement('input');
@@ -776,7 +778,7 @@
         txt.value = item.text;
         txt.className = 'todo-text' + (item.done ? ' done' : '');
         txt.oninput = () => {
-          state.todos[todoKey][idx].text = txt.value;
+          state.todos[currentDetailKey][idx].text = txt.value;
           saveState();
         };
 
@@ -785,10 +787,10 @@
         del.textContent = '×';
         del.onclick = () => {
           pushHistory();
-          state.todos[todoKey].splice(idx, 1);
+          state.todos[currentDetailKey].splice(idx, 1);
           saveState();
-          renderDayModalList();
-          renderMonthly();
+          renderDetailModalList();
+          renderAll();
         };
 
         row.appendChild(cb);
@@ -799,80 +801,17 @@
       container.appendChild(listWrap);
     }
 
-    function addDayModalTodo() {
-      const inp = document.getElementById('day-modal-input');
+    function addDetailModalTodo() {
+      const inp = document.getElementById('detail-modal-input');
       const val = inp.value.trim();
-      if (!val || !currentDayKey) return;
+      if (!val || !currentDetailKey) return;
       pushHistory();
-      const todoKey = `m-${currentDayKey}`;
-      if (!state.todos[todoKey]) state.todos[todoKey] = [];
-      state.todos[todoKey].push({ text: val, done: false });
+      if (!state.todos[currentDetailKey]) state.todos[currentDetailKey] = [];
+      state.todos[currentDetailKey].push({ text: val, done: false });
       inp.value = '';
       saveState();
-      renderDayModalList();
-      renderMonthly();
-    }
-
-    /* 위클리용 체크리스트 헬퍼 */
-    function createTodoSection(key) {
-      const wrap = document.createElement('div');
-      wrap.className = 'todo-list';
-
-      const items = state.todos[key] || [];
-      items.forEach((item, idx) => {
-        const row = document.createElement('div');
-        row.className = 'todo-item';
-
-        const cb = document.createElement('input');
-        cb.type = 'checkbox';
-        cb.checked = !!item.done;
-        cb.onchange = () => {
-          pushHistory();
-          state.todos[key][idx].done = cb.checked;
-          txt.classList.toggle('done', cb.checked);
-          saveState();
-        };
-
-        const txt = document.createElement('input');
-        txt.type = 'text';
-        txt.value = item.text;
-        txt.className = 'todo-text' + (item.done ? ' done' : '');
-        txt.oninput = () => {
-          state.todos[key][idx].text = txt.value;
-          saveState();
-        };
-
-        const del = document.createElement('button');
-        del.className = 'todo-del';
-        del.textContent = '×';
-        del.onclick = () => {
-          pushHistory();
-          state.todos[key].splice(idx, 1);
-          saveState();
-          renderAll();
-        };
-
-        row.appendChild(cb);
-        row.appendChild(txt);
-        row.appendChild(del);
-        wrap.appendChild(row);
-      });
-
-      const add = document.createElement('input');
-      add.type = 'text';
-      add.className = 'add-input';
-      add.placeholder = '+ 입력 후 엔터';
-      add.onkeydown = (e) => {
-        if (e.key === 'Enter' && add.value.trim()) {
-          pushHistory();
-          if (!state.todos[key]) state.todos[key] = [];
-          state.todos[key].push({ text: add.value.trim(), done: false });
-          saveState();
-          renderAll();
-        }
-      };
-      wrap.appendChild(add);
-      return wrap;
+      renderDetailModalList();
+      renderAll();
     }
 
     function createDayLabel(num, holidayName) {
@@ -951,21 +890,25 @@
           const sc = document.createElement('div');
           sc.className = 'split-cell';
 
-          const k1 = dateKey(y, m, item[0]);
+          const d1 = item[0];
+          const k1 = dateKey(y, m, d1);
+          const dow1 = (new Date(y, m - 1, d1).getDay() + 6) % 7;
           const h1 = document.createElement('div');
           h1.className = 'split-half';
-          h1.onclick = () => openDayModal(y, m, item[0]);
-          h1.appendChild(createDayLabel(item[0], HOLIDAYS[k1]));
+          h1.onclick = () => openDetailModal(`m-${k1}`, `${y}년 ${m}월 ${d1}일 (${DAY_KO[dow1]})`, HOLIDAYS[k1] || '');
+          h1.appendChild(createDayLabel(d1, HOLIDAYS[k1]));
           h1.appendChild(createPreviewList(`m-${k1}`, 1));
 
           const divider = document.createElement('div');
           divider.className = 'split-divider';
 
-          const k2 = dateKey(y, m, item[1]);
+          const d2 = item[1];
+          const k2 = dateKey(y, m, d2);
+          const dow2 = (new Date(y, m - 1, d2).getDay() + 6) % 7;
           const h2 = document.createElement('div');
           h2.className = 'split-half';
-          h2.onclick = () => openDayModal(y, m, item[1]);
-          h2.appendChild(createDayLabel(item[1], HOLIDAYS[k2]));
+          h2.onclick = () => openDetailModal(`m-${k2}`, `${y}년 ${m}월 ${d2}일 (${DAY_KO[dow2]})`, HOLIDAYS[k2] || '');
+          h2.appendChild(createDayLabel(d2, HOLIDAYS[k2]));
           h2.appendChild(createPreviewList(`m-${k2}`, 1));
 
           sc.appendChild(h1);
@@ -974,7 +917,8 @@
           cell.appendChild(sc);
         } else if (typeof item === 'number') {
           const k = dateKey(y, m, item);
-          cell.onclick = () => openDayModal(y, m, item);
+          const dow = (new Date(y, m - 1, item).getDay() + 6) % 7;
+          cell.onclick = () => openDetailModal(`m-${k}`, `${y}년 ${m}월 ${item}일 (${DAY_KO[dow]})`, HOLIDAYS[k] || '');
           cell.appendChild(createDayLabel(item, HOLIDAYS[k]));
           cell.appendChild(createPreviewList(`m-${k}`, 2));
         }
@@ -982,7 +926,7 @@
       }
     }
 
-    /* 위클리 렌더링 */
+    /* 위클리 렌더링 (고정 높이 + 클릭 시 상세창) */
     function renderWeekly() {
       const [yy, mm, dd] = (state.weekStart || '2026-12-14').split('-').map(Number);
       const start = new Date(yy, mm - 1, dd);
@@ -1005,28 +949,53 @@
       const wKey = dateKey(start.getFullYear(), start.getMonth() + 1, start.getDate());
       const rsBox = document.createElement('div');
       rsBox.className = 'weekly-box';
-      const rTitle = document.createElement('div'); rTitle.className = 'weekly-box-title underline-title'; rTitle.textContent = 'Routine';
-      rsBox.appendChild(rTitle);
-      rsBox.appendChild(createTodoSection(`wr-${wKey}`));
-      const sTitle = document.createElement('div'); sTitle.className = 'weekly-box-title underline-title'; sTitle.style.marginTop = '10px'; sTitle.textContent = 'Special';
-      rsBox.appendChild(sTitle);
-      rsBox.appendChild(createTodoSection(`ws-${wKey}`));
+      rsBox.style.cursor = 'default';
+
+      const rHalf = document.createElement('div');
+      rHalf.className = 'weekly-split-half';
+      rHalf.onclick = () => openDetailModal(`wr-${wKey}`, `Routine (${label})`);
+      const rTitle = document.createElement('div');
+      rTitle.className = 'weekly-box-title underline-title';
+      rTitle.textContent = 'Routine';
+      rHalf.appendChild(rTitle);
+      rHalf.appendChild(createPreviewList(`wr-${wKey}`, 2));
+
+      const sDivider = document.createElement('div');
+      sDivider.className = 'split-divider';
+
+      const sHalf = document.createElement('div');
+      sHalf.className = 'weekly-split-half';
+      sHalf.onclick = () => openDetailModal(`ws-${wKey}`, `Special (${label})`);
+      const sTitle = document.createElement('div');
+      sTitle.className = 'weekly-box-title underline-title';
+      sTitle.textContent = 'Special';
+      sHalf.appendChild(sTitle);
+      sHalf.appendChild(createPreviewList(`ws-${wKey}`, 2));
+
+      rsBox.appendChild(rHalf);
+      rsBox.appendChild(sDivider);
+      rsBox.appendChild(sHalf);
       leftEl.appendChild(rsBox);
 
       for (let i = 0; i < 7; i++) {
         const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-        const k = dateKey(cur.getFullYear(), cur.getMonth() + 1, cur.getDate());
+        const cy = cur.getFullYear();
+        const cm = cur.getMonth() + 1;
+        const cd = cur.getDate();
+        const k = dateKey(cy, cm, cd);
         const hol = HOLIDAYS[k];
         const container = i < 3 ? leftEl : rightEl;
 
         const box = document.createElement('div');
         box.className = 'weekly-box';
+        box.onclick = () => openDetailModal(`wd-${k}`, `${cy}년 ${cm}월 ${cd}일 (${DAY_KO[i]}) - 위클리`, hol || '');
+
         const title = document.createElement('div');
         title.className = 'weekly-box-title';
         if (hol) {
-          title.innerHTML = `${DAY_NAMES[i]} <span class="holiday-circle">${cur.getDate()}</span> <span class="holiday-name">${hol}</span>`;
+          title.innerHTML = `${DAY_NAMES[i]} <span class="holiday-circle">${cd}</span> <span class="holiday-name">${hol}</span>`;
         } else {
-          title.textContent = `${DAY_NAMES[i]} / ${cur.getDate()}`;
+          title.textContent = `${DAY_NAMES[i]} / ${cd}`;
         }
         box.appendChild(title);
 
@@ -1036,7 +1005,8 @@
           const wb = document.createElement('button');
           wb.className = 'weather-btn' + (state.weather[k] === emoji ? ' selected' : '');
           wb.textContent = emoji;
-          wb.onclick = () => {
+          wb.onclick = (e) => {
+            e.stopPropagation(); // 날씨 클릭 시 상세 창 안 열리게
             pushHistory();
             state.weather[k] = (state.weather[k] === emoji) ? '' : emoji;
             saveState();
@@ -1045,7 +1015,7 @@
           wBar.appendChild(wb);
         });
         box.appendChild(wBar);
-        box.appendChild(createTodoSection(`wd-${k}`));
+        box.appendChild(createPreviewList(`wd-${k}`, 3));
         container.appendChild(box);
       }
     }
