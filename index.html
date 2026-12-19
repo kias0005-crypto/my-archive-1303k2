@@ -66,17 +66,17 @@
     .lock-error { color: #c62828; font-size: 12px; height: 16px; margin-top: 10px; }
 
     /* 상단 툴바 */
-    #app { display: none; padding: 12px; max-width: 1100px; margin: 0 auto; }
+    #app { display: none; padding: 10px; max-width: 1100px; margin: 0 auto; }
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
       justify-content: space-between;
       background: var(--paper);
       border: 1px solid var(--soft-line);
-      padding: 10px 12px;
-      margin-bottom: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
       border-radius: 8px;
     }
     .nav-bar {
@@ -86,17 +86,17 @@
       gap: 8px;
       background: var(--paper);
       border: 1px solid var(--soft-line);
-      padding: 8px 12px;
-      margin-bottom: 12px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
       border-radius: 8px;
       flex-wrap: wrap;
     }
-    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
     .btn, .month-select {
       border: 1px solid var(--line);
       background: var(--paper);
       color: var(--ink);
-      padding: 6px 10px;
+      padding: 6px 9px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
@@ -107,7 +107,132 @@
     .btn.danger { color: #c62828; border-color: #c62828; }
     .save-status { font-size: 11px; color: #2e7d32; font-weight: 600; }
 
-    /* 다이어리 양면 */
+    /* 먼슬리 (월~일 7칸 고정) */
+    .monthly-card {
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+      padding: 12px;
+    }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      font-size: 11px;
+    }
+    .month-num { font-size: 20px; font-weight: 800; margin-right: 6px; }
+    .header-title { font-weight: 600; font-size: 12px; }
+    .header-sub { color: var(--muted); font-size: 10px; }
+
+    .monthly-grid-7 {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      border-top: 1.5px solid var(--line);
+      border-left: 1px solid var(--line);
+      table-layout: fixed;
+    }
+    .dow-cell {
+      text-align: center;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 5px 2px;
+      border-right: 1px solid var(--line);
+      border-bottom: 1.5px solid var(--line);
+      background: #faf9f6;
+    }
+    .dow-cell.sun { color: #d32f2f; }
+    .dow-cell.sat { color: #1976d2; }
+
+    .day-cell {
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding: 3px;
+      height: 86px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow: hidden;
+      cursor: pointer;
+      background: #fff;
+      transition: background 0.12s;
+    }
+    .day-cell:hover, .day-cell:active { background: #f4f2ec; }
+    .day-cell.empty { background: #fbfaf8; cursor: default; }
+    .day-label {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.1;
+      flex-shrink: 0;
+    }
+    .holiday-circle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border: 1px solid #d32f2f;
+      border-radius: 50%;
+      font-size: 9px;
+      color: #d32f2f;
+      flex-shrink: 0;
+    }
+    .holiday-name {
+      font-size: 8px;
+      color: #d32f2f;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 칸 안 미리보기 (줄바꿈 금지 + 말줄임) */
+    .preview-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow: hidden;
+      flex: 1;
+      min-width: 0;
+    }
+    .preview-item {
+      font-size: 10px;
+      line-height: 1.25;
+      color: var(--ink);
+      background: #f5f3ee;
+      border-radius: 2px;
+      padding: 1px 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .preview-item.done {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    .preview-more {
+      font-size: 9px;
+      font-weight: 700;
+      color: #555;
+      padding-left: 2px;
+      margin-top: auto;
+    }
+
+    .split-cell { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+    .split-half {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .split-divider { border-top: 1px dashed var(--line); margin: 2px 0; flex-shrink: 0; }
+
+    /* 위클리 양면 */
     .spread {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -122,69 +247,6 @@
       flex-direction: column;
     }
     .page-left { border-right: 1px solid var(--soft-line); }
-    .page-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 8px;
-      font-size: 11px;
-    }
-    .month-num { font-size: 20px; font-weight: 800; margin-right: 8px; }
-    .header-title { font-weight: 600; }
-    .header-sub { color: var(--muted); font-size: 10px; }
-
-    /* 먼슬리 그리드 */
-    .monthly-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      border-top: 1.5px solid var(--line);
-      border-left: 1px solid var(--line);
-      flex: 1;
-    }
-    .monthly-grid.right { grid-template-columns: repeat(4, 1fr); }
-    .dow-cell {
-      text-align: center;
-      font-weight: 700;
-      font-size: 11px;
-      padding: 4px;
-      border-right: 1px solid var(--line);
-      border-bottom: 1.5px solid var(--line);
-      background: #faf9f6;
-    }
-    .day-cell {
-      border-right: 1px solid var(--line);
-      border-bottom: 1px solid var(--line);
-      padding: 4px;
-      min-height: 88px;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .day-cell.empty { background: #fbfaf8; }
-    .day-label {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    .holiday-circle {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 18px;
-      height: 18px;
-      border: 1px solid #d32f2f;
-      border-radius: 50%;
-      font-size: 10px;
-      color: #d32f2f;
-    }
-    .holiday-name { font-size: 9px; color: #d32f2f; font-weight: 600; }
-    .split-cell { display: flex; flex-direction: column; height: 100%; }
-    .split-half { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-    .split-divider { border-top: 1px dashed var(--line); margin: 4px 0; }
-
-    /* 위클리 그리드 */
     .weekly-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -228,36 +290,36 @@
     .weather-btn.selected { opacity: 1; border-color: var(--line); background: #f0eee9; }
 
     /* 체크리스트 아이템 */
-    .todo-list { display: flex; flex-direction: column; gap: 3px; flex: 1; }
-    .todo-item { display: flex; align-items: flex-start; gap: 4px; font-size: 11px; }
-    .todo-item input[type="checkbox"] { margin-top: 2px; cursor: pointer; }
+    .todo-list { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .todo-item { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; }
+    .todo-item input[type="checkbox"] { margin-top: 3px; cursor: pointer; flex-shrink: 0; }
     .todo-text {
       flex: 1;
       border: none;
       background: transparent;
-      font-size: 11px;
+      font-size: 12px;
       font-family: inherit;
       outline: none;
       color: var(--ink);
       min-width: 0;
     }
     .todo-text.done { text-decoration: line-through; color: var(--muted); }
-    .todo-del { border: none; background: transparent; color: #aaa; cursor: pointer; font-size: 11px; padding: 0 2px; }
+    .todo-del { border: none; background: transparent; color: #aaa; cursor: pointer; font-size: 14px; padding: 0 4px; flex-shrink: 0; }
     .add-input {
       width: 100%;
       border: none;
       border-top: 1px dashed #e2e0da;
       background: transparent;
-      font-size: 11px;
-      padding: 3px 0 0;
+      font-size: 12px;
+      padding: 6px 0 0;
       outline: none;
       color: var(--ink);
       margin-top: auto;
     }
     .page-footer { text-align: center; font-size: 10px; color: var(--muted); margin-top: 8px; letter-spacing: 0.5px; }
 
-    /* 사진 모달 */
-    #photo-modal {
+    /* 공통 모달 */
+    .modal-overlay {
       display: none;
       position: fixed;
       inset: 0;
@@ -271,12 +333,16 @@
       background: var(--paper);
       border: 1.5px solid var(--line);
       padding: 20px;
-      max-width: 380px;
+      max-width: 400px;
       width: 100%;
-      border-radius: 6px;
+      border-radius: 8px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
     }
-    .modal-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+    .modal-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .modal-desc { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+    .modal-body-scroll { overflow-y: auto; flex: 1; padding-right: 2px; margin-bottom: 10px; min-height: 100px; }
     .api-box {
       background: #f8f7f3;
       border: 1px solid var(--soft-line);
@@ -304,12 +370,26 @@
     }
     .ocr-status.error { color: #c62828; }
     .ocr-status.ok { color: #2e7d32; font-weight: 600; }
-    .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+
+    /* 날짜 상세 모달 전용 입력 줄 */
+    .day-add-row { display: flex; gap: 6px; margin-top: 8px; }
+    .day-add-input {
+      flex: 1;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 7px 9px;
+      font-size: 13px;
+      outline: none;
+    }
+    .empty-msg { font-size: 12px; color: var(--muted); padding: 14px 0; text-align: center; }
 
     @media (max-width: 768px) {
       .spread { grid-template-columns: 1fr; }
       .page-left { border-right: none; border-bottom: 1.5px solid var(--line); }
-      .monthly-grid.right { grid-template-columns: repeat(4, 1fr); }
+      .day-cell { height: 76px; padding: 2px; }
+      .preview-item { font-size: 9px; padding: 1px 2px; }
+      .holiday-name { display: none; }
     }
   </style>
 </head>
@@ -355,8 +435,8 @@
       <div class="btn-group">
         <span class="save-status" id="save-status">✓ 자동 저장됨</span>
         <button class="btn" onclick="undoAction()">↩️ 되돌리기</button>
-        <button class="btn danger" onclick="clearAllTodos()">🗑️ 일정 모두 지우기</button>
-        <button class="btn" onclick="changePin()">🔒 PIN 변경</button>
+        <button class="btn danger" onclick="clearAllTodos()">🗑️ 모두 지우기</button>
+        <button class="btn" onclick="changePin()">🔒 PIN</button>
         <button class="btn" onclick="lockApp()">잠그기</button>
       </div>
     </div>
@@ -373,24 +453,14 @@
       <button class="btn" id="btn-next-week" onclick="moveWeek(1)">다음 주 ▶</button>
     </div>
 
-    <!-- 먼슬리 뷰 -->
-    <div id="view-monthly" class="spread">
-      <div class="page page-left">
-        <div class="page-header">
-          <div><span class="month-num" id="m-num">12</span><span class="header-title" id="m-title">December's Monthly Archives(2026)</span></div>
-          <span class="header-sub">MTW</span>
-        </div>
-        <div class="monthly-grid" id="monthly-left"></div>
-        <div class="page-footer">Ordinary Archive</div>
+    <!-- 먼슬리 뷰 (월~일 7칸 고정) -->
+    <div id="view-monthly" class="monthly-card">
+      <div class="page-header">
+        <div><span class="month-num" id="m-num">12</span><span class="header-title" id="m-title">December's Monthly Archives(2026)</span></div>
+        <span class="header-sub">날짜를 누르면 상세 일정 창이 열립니다</span>
       </div>
-      <div class="page">
-        <div class="page-header">
-          <span class="header-sub">TFSS</span>
-          <span class="header-sub">private collection</span>
-        </div>
-        <div class="monthly-grid right" id="monthly-right"></div>
-        <div class="page-footer">Ordinary Archive</div>
-      </div>
+      <div class="monthly-grid-7" id="monthly-grid"></div>
+      <div class="page-footer">Ordinary Archive</div>
     </div>
 
     <!-- 위클리 뷰 -->
@@ -411,8 +481,26 @@
     </div>
   </div>
 
+  <!-- 날짜별 상세 일정 모달 -->
+  <div id="day-modal" class="modal-overlay" onclick="if(event.target===this) closeDayModal()">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span id="day-modal-title">2026년 12월 1일</span>
+        <span id="day-modal-holiday" class="holiday-name" style="font-size:11px;"></span>
+      </div>
+      <div class="modal-body-scroll" id="day-modal-list"></div>
+      <div class="day-add-row">
+        <input type="text" id="day-modal-input" class="day-add-input" placeholder="새 일정 입력 후 추가..." onkeydown="if(event.key==='Enter') addDayModalTodo()" />
+        <button class="btn primary" onclick="addDayModalTodo()">추가</button>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeDayModal()">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 사진 자동 채우기 모달 -->
-  <div id="photo-modal">
+  <div id="photo-modal" class="modal-overlay" onclick="if(event.target===this) closePhotoModal()">
     <div class="modal-card">
       <div class="modal-title">📷 사진 찍어 자동 채우기 (Gemini AI)</div>
       <div class="modal-desc" id="ocr-target-desc">
@@ -447,6 +535,7 @@
     const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const DAY_NAMES = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+    const DAY_KO = ['월','화','수','목','금','토','일'];
 
     // 2026년 12월 ~ 2027년 12월 (총 13개월)
     const MONTHS = [
@@ -476,6 +565,7 @@
     let enteredPin = '';
     let state = loadState();
     let historyStack = [];
+    let currentDayKey = null;
 
     function pushHistory() {
       historyStack.push(JSON.stringify({ todos: state.todos, weather: state.weather }));
@@ -492,6 +582,7 @@
       state.weather = prev.weather;
       saveState();
       renderAll();
+      if (currentDayKey) renderDayModalList();
       alert('직전 상태로 되돌렸습니다.');
     }
 
@@ -502,6 +593,7 @@
         state.weather = {};
         saveState();
         renderAll();
+        if (currentDayKey) renderDayModalList();
         alert('모든 일정이 깔끔하게 지워졌습니다.');
       }
     }
@@ -627,13 +719,101 @@
       const isM = tab === 'monthly';
       document.getElementById('tab-monthly').classList.toggle('active', isM);
       document.getElementById('tab-weekly').classList.toggle('active', !isM);
-      document.getElementById('view-monthly').style.display = isM ? 'grid' : 'none';
+      document.getElementById('view-monthly').style.display = isM ? 'block' : 'none';
       document.getElementById('view-weekly').style.display = isM ? 'none' : 'grid';
       document.getElementById('monthly-nav').style.display = isM ? 'flex' : 'none';
       document.getElementById('weekly-nav').style.display = isM ? 'none' : 'flex';
     }
 
-    /* 체크리스트 렌더링 헬퍼 */
+    /* 날짜 클릭 시 상세 모달 열기 */
+    function openDayModal(y, m, d) {
+      currentDayKey = dateKey(y, m, d);
+      const dow = (new Date(y, m - 1, d).getDay() + 6) % 7;
+      document.getElementById('day-modal-title').textContent = `${y}년 ${m}월 ${d}일 (${DAY_KO[dow]})`;
+      document.getElementById('day-modal-holiday').textContent = HOLIDAYS[currentDayKey] || '';
+      document.getElementById('day-modal-input').value = '';
+      renderDayModalList();
+      document.getElementById('day-modal').style.display = 'flex';
+    }
+
+    function closeDayModal() {
+      document.getElementById('day-modal').style.display = 'none';
+      currentDayKey = null;
+      renderMonthly();
+    }
+
+    function renderDayModalList() {
+      const container = document.getElementById('day-modal-list');
+      container.innerHTML = '';
+      const todoKey = `m-${currentDayKey}`;
+      const items = state.todos[todoKey] || [];
+
+      if (items.length === 0) {
+        container.innerHTML = '<div class="empty-msg">등록된 일정이 없습니다. 아래에서 추가해 보세요.</div>';
+        return;
+      }
+
+      const listWrap = document.createElement('div');
+      listWrap.className = 'todo-list';
+
+      items.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'todo-item';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !!item.done;
+        cb.onchange = () => {
+          pushHistory();
+          state.todos[todoKey][idx].done = cb.checked;
+          txt.classList.toggle('done', cb.checked);
+          saveState();
+          renderMonthly();
+        };
+
+        const txt = document.createElement('input');
+        txt.type = 'text';
+        txt.value = item.text;
+        txt.className = 'todo-text' + (item.done ? ' done' : '');
+        txt.oninput = () => {
+          state.todos[todoKey][idx].text = txt.value;
+          saveState();
+        };
+
+        const del = document.createElement('button');
+        del.className = 'todo-del';
+        del.textContent = '×';
+        del.onclick = () => {
+          pushHistory();
+          state.todos[todoKey].splice(idx, 1);
+          saveState();
+          renderDayModalList();
+          renderMonthly();
+        };
+
+        row.appendChild(cb);
+        row.appendChild(txt);
+        row.appendChild(del);
+        listWrap.appendChild(row);
+      });
+      container.appendChild(listWrap);
+    }
+
+    function addDayModalTodo() {
+      const inp = document.getElementById('day-modal-input');
+      const val = inp.value.trim();
+      if (!val || !currentDayKey) return;
+      pushHistory();
+      const todoKey = `m-${currentDayKey}`;
+      if (!state.todos[todoKey]) state.todos[todoKey] = [];
+      state.todos[todoKey].push({ text: val, done: false });
+      inp.value = '';
+      saveState();
+      renderDayModalList();
+      renderMonthly();
+    }
+
+    /* 위클리용 체크리스트 헬퍼 */
     function createTodoSection(key) {
       const wrap = document.createElement('div');
       wrap.className = 'todo-list';
@@ -706,7 +886,27 @@
       return div;
     }
 
-    /* 먼슬리 렌더링 */
+    /* 칸 내부 요약 미리보기 (칸 높이 고정) */
+    function createPreviewList(key, maxShow) {
+      const wrap = document.createElement('div');
+      wrap.className = 'preview-list';
+      const items = state.todos[key] || [];
+      items.slice(0, maxShow).forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'preview-item' + (item.done ? ' done' : '');
+        el.textContent = item.text;
+        wrap.appendChild(el);
+      });
+      if (items.length > maxShow) {
+        const more = document.createElement('div');
+        more.className = 'preview-more';
+        more.textContent = `+${items.length - maxShow}개 더`;
+        wrap.appendChild(more);
+      }
+      return wrap;
+    }
+
+    /* 먼슬리 렌더링 (월~일 7칸 고정 + 클릭 시 상세창) */
     function renderMonthly() {
       const idx = state.monthIdx || 0;
       const {y, m} = MONTHS[idx];
@@ -716,16 +916,14 @@
       document.getElementById('m-num').textContent = pad2(m);
       document.getElementById('m-title').textContent = `${MONTH_NAMES[m - 1]}'s Monthly Archives(${y})`;
 
-      const leftEl = document.getElementById('monthly-left');
-      const rightEl = document.getElementById('monthly-right');
-      leftEl.innerHTML = '';
-      rightEl.innerHTML = '';
+      const grid = document.getElementById('monthly-grid');
+      grid.innerHTML = '';
 
-      ['M', 'T', 'W'].forEach(d => {
-        const c = document.createElement('div'); c.className = 'dow-cell'; c.textContent = d; leftEl.appendChild(c);
-      });
-      ['T', 'F', 'S', 'S'].forEach(d => {
-        const c = document.createElement('div'); c.className = 'dow-cell'; c.textContent = d; rightEl.appendChild(c);
+      ['M', 'T', 'W', 'T', 'F', 'S', 'S'].forEach((d, i) => {
+        const c = document.createElement('div');
+        c.className = 'dow-cell' + (i === 5 ? ' sat' : (i === 6 ? ' sun' : ''));
+        c.textContent = d;
+        grid.appendChild(c);
       });
 
       const firstDow = (new Date(y, m - 1, 1).getDay() + 6) % 7;
@@ -744,33 +942,43 @@
         }
       }
 
-      for (let r = 0; r < 5; r++) {
-        for (let c = 0; c < 7; c++) {
-          const item = cells[r * 7 + c];
-          const container = c < 3 ? leftEl : rightEl;
-          const cell = document.createElement('div');
-          cell.className = 'day-cell' + (item ? '' : ' empty');
+      for (let i = 0; i < 35; i++) {
+        const item = cells[i];
+        const cell = document.createElement('div');
+        cell.className = 'day-cell' + (item ? '' : ' empty');
 
-          if (Array.isArray(item)) {
-            const sc = document.createElement('div'); sc.className = 'split-cell';
-            const k1 = dateKey(y, m, item[0]);
-            const k2 = dateKey(y, m, item[1]);
-            const h1 = document.createElement('div'); h1.className = 'split-half';
-            h1.appendChild(createDayLabel(item[0], HOLIDAYS[k1]));
-            h1.appendChild(createTodoSection(`m-${k1}`));
-            const divider = document.createElement('div'); divider.className = 'split-divider';
-            const h2 = document.createElement('div'); h2.className = 'split-half';
-            h2.appendChild(createDayLabel(item[1], HOLIDAYS[k2]));
-            h2.appendChild(createTodoSection(`m-${k2}`));
-            sc.appendChild(h1); sc.appendChild(divider); sc.appendChild(h2);
-            cell.appendChild(sc);
-          } else if (typeof item === 'number') {
-            const k = dateKey(y, m, item);
-            cell.appendChild(createDayLabel(item, HOLIDAYS[k]));
-            cell.appendChild(createTodoSection(`m-${k}`));
-          }
-          container.appendChild(cell);
+        if (Array.isArray(item)) {
+          const sc = document.createElement('div');
+          sc.className = 'split-cell';
+
+          const k1 = dateKey(y, m, item[0]);
+          const h1 = document.createElement('div');
+          h1.className = 'split-half';
+          h1.onclick = () => openDayModal(y, m, item[0]);
+          h1.appendChild(createDayLabel(item[0], HOLIDAYS[k1]));
+          h1.appendChild(createPreviewList(`m-${k1}`, 1));
+
+          const divider = document.createElement('div');
+          divider.className = 'split-divider';
+
+          const k2 = dateKey(y, m, item[1]);
+          const h2 = document.createElement('div');
+          h2.className = 'split-half';
+          h2.onclick = () => openDayModal(y, m, item[1]);
+          h2.appendChild(createDayLabel(item[1], HOLIDAYS[k2]));
+          h2.appendChild(createPreviewList(`m-${k2}`, 1));
+
+          sc.appendChild(h1);
+          sc.appendChild(divider);
+          sc.appendChild(h2);
+          cell.appendChild(sc);
+        } else if (typeof item === 'number') {
+          const k = dateKey(y, m, item);
+          cell.onclick = () => openDayModal(y, m, item);
+          cell.appendChild(createDayLabel(item, HOLIDAYS[k]));
+          cell.appendChild(createPreviewList(`m-${k}`, 2));
         }
+        grid.appendChild(cell);
       }
     }
 
@@ -867,7 +1075,6 @@
       document.getElementById('api-key-status').textContent = savedKey ? '✓ API 키가 저장되어 있습니다.' : '아직 저장된 API 키가 없습니다.';
       document.getElementById('ocr-status').textContent = '';
       document.getElementById('ocr-status').className = 'ocr-status';
-      const cur = MONTHS[state.monthIdx || 0];
       const desc = state.tab === 'weekly'
         ? `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 적혀있는 날짜와 손글씨를 인식해 채웁니다.`
         : `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 사진의 연·월을 자동으로 인식해 해당 달로 이동합니다.`;
