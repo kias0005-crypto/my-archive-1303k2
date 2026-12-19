@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ordinary Archive - 2027.05</title>
+  <style>
+    :root {
+      --bg: #f6f4ef;
+      --paper: #ffffff;
+      --ink: #222222;
+      --muted: #777777;
+      --line: #222222;
+      --soft-line: #d8d5ce;
+      --accent: #3a3a3a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    /* 잠금 화면 */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+    .lock-card {
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      padding: 32px 24px;
+      width: 100%;
+      max-width: 320px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+    }
+    .lock-title { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 6px; }
+    .lock-sub { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+    .pin-dots { display: flex; justify-content: center; gap: 12px; margin-bottom: 20px; }
+    .pin-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      border: 1.5px solid var(--line); background: transparent;
+    }
+    .pin-dot.filled { background: var(--line); }
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .key-btn {
+      height: 48px;
+      border: 1px solid var(--soft-line);
+      background: #fafafa;
+      font-size: 18px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--ink);
+      border-radius: 6px;
+    }
+    .key-btn:active { background: #e8e5dd; }
+    .lock-error { color: #c62828; font-size: 12px; height: 16px; margin-top: 10px; }
+
+    /* 상단 툴바 */
+    #app { display: none; padding: 12px; max-width: 1100px; margin: 0 auto; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--paper);
+      border: 1px solid var(--soft-line);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--ink);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    .btn.active, .btn.primary {
+      background: var(--ink);
+      color: #fff;
+    }
+    .save-status { font-size: 11px; color: #2e7d32; font-weight: 600; }
+
+    /* 다이어리 양면 */
+    .spread {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.05);
+    }
+    .page {
+      padding: 14px;
+      min-height: 520px;
+      display: flex;
+      flex-direction: column;
+    }
+    .page-left { border-right: 1px solid var(--soft-line); }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 8px;
+      font-size: 11px;
+    }
+    .month-num { font-size: 20px; font-weight: 800; margin-right: 8px; }
+    .header-title { font-weight: 600; }
+    .header-sub { color: var(--muted); font-size: 10px; }
+
+    /* 먼슬리 그리드 */
+    .monthly-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1.5px solid var(--line);
+      border-left: 1px solid var(--line);
+      flex: 1;
+    }
+    .monthly-grid.right {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .dow-cell {
+      text-align: center;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 4px;
+      border-right: 1px solid var(--line);
+      border-bottom: 1.5px solid var(--line);
+      background: #faf9f6;
+    }
+    .day-cell {
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding: 4px;
+      min-height: 88px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .day-label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .holiday-circle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      font-size: 10px;
+    }
+    .holiday-name { font-size: 9px; color: var(--muted); font-weight: 400; }
+    .split-cell { display: flex; flex-direction: column; height: 100%; }
+    .split-half { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+    .split-divider { border-top: 1px dashed var(--line); margin: 4px 0; }
+
+    /* 위클리 그리드 */
+    .weekly-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      border-top: 1.5px solid var(--line);
+      border-left: 1px solid var(--line);
+      flex: 1;
+    }
+    .weekly-box {
+      border-right: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      min-height: 180px;
+    }
+    .weekly-box-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .underline-title {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      margin-bottom: 6px;
+    }
+    .weather-bar {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--soft-line);
+    }
+    .weather-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      font-size: 13px;
+      padding: 1px 3px;
+      border-radius: 4px;
+      cursor: pointer;
+      opacity: 0.45;
+    }
+    .weather-btn.selected {
+      opacity: 1;
+      border-color: var(--line);
+      background: #f0eee9;
+    }
+
+    /* 체크리스트 아이템 */
+    .todo-list { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+    .todo-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+      font-size: 11px;
+    }
+    .todo-item input[type="checkbox"] { margin-top: 2px; cursor: pointer; }
+    .todo-text {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 11px;
+      font-family: inherit;
+      outline: none;
+      color: var(--ink);
+      min-width: 0;
+    }
+    .todo-text.done { text-decoration: line-through; color: var(--muted); }
+    .todo-del {
+      border: none;
+      background: transparent;
+      color: #aaa;
+      cursor: pointer;
+      font-size: 11px;
+      padding: 0 2px;
+    }
+    .add-input {
+      width: 100%;
+      border: none;
+      border-top: 1px dashed #e2e0da;
+      background: transparent;
+      font-size: 11px;
+      padding: 3px 0 0;
+      outline: none;
+      color: var(--ink);
+      margin-top: auto;
+    }
+
+    .page-footer {
+      text-align: center;
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 8px;
+      letter-spacing: 0.5px;
+    }
+
+    /* 사진 모달 */
+    #photo-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      align-items: center;
+      justify-content: center;
+      z-index: 9000;
+      padding: 16px;
+    }
+    .modal-card {
+      background: var(--paper);
+      border: 1.5px solid var(--line);
+      padding: 20px;
+      max-width: 360px;
+      width: 100%;
+      border-radius: 6px;
+    }
+    .modal-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+    .modal-desc { font-size: 12px; color: var(--muted); margin-bottom: 12px; line-height: 1.5; }
+    .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+
+    @media (max-width: 768px) {
+      .spread { grid-template-columns: 1fr; }
+      .page-left { border-right: none; border-bottom: 1.5px solid var(--line); }
+      .monthly-grid.right { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 잠금 화면 -->
+  <div id="lock-screen">
+    <div class="lock-card">
+      <div class="lock-title">Ordinary Archive</div>
+      <div class="lock-sub">2027.05 비밀번호를 입력하세요 (기본: 1234)</div>
+      <div class="pin-dots" id="pin-dots">
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+      </div>
+      <div class="keypad">
+        <button class="key-btn" onclick="pressKey('1')">1</button>
+        <button class="key-btn" onclick="pressKey('2')">2</button>
+        <button class="key-btn" onclick="pressKey('3')">3</button>
+        <button class="key-btn" onclick="pressKey('4')">4</button>
+        <button class="key-btn" onclick="pressKey('5')">5</button>
+        <button class="key-btn" onclick="pressKey('6')">6</button>
+        <button class="key-btn" onclick="pressKey('7')">7</button>
+        <button class="key-btn" onclick="pressKey('8')">8</button>
+        <button class="key-btn" onclick="pressKey('9')">9</button>
+        <button class="key-btn" onclick="clearPin()">C</button>
+        <button class="key-btn" onclick="pressKey('0')">0</button>
+        <button class="key-btn" onclick="backPin()">←</button>
+      </div>
+      <div class="lock-error" id="lock-error"></div>
+    </div>
+  </div>
+
+  <!-- 메인 앱 -->
+  <div id="app">
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="btn active" id="tab-monthly" onclick="switchTab('monthly')">먼슬리 (Monthly)</button>
+        <button class="btn" id="tab-weekly" onclick="switchTab('weekly')">위클리 (Weekly)</button>
+        <button class="btn primary" onclick="openPhotoModal()">📷 사진 자동 채우기</button>
+      </div>
+      <div class="btn-group">
+        <span class="save-status" id="save-status">✓ 자동 저장됨</span>
+        <button class="btn" onclick="changePin()">🔒 PIN 변경</button>
+        <button class="btn" onclick="lockApp()">잠그기</button>
+      </div>
+    </div>
+
+    <!-- 먼슬리 뷰 -->
+    <div id="view-monthly" class="spread">
+      <div class="page page-left">
+        <div class="page-header">
+          <div><span class="month-num">05</span><span class="header-title">May's Monthly Archives(2027)</span></div>
+          <span class="header-sub">MTW</span>
+        </div>
+        <div class="monthly-grid" id="monthly-left"></div>
+        <div class="page-footer">Ordinary Archive</div>
+      </div>
+      <div class="page">
+        <div class="page-header">
+          <span class="header-sub">TFSS</span>
+          <span class="header-sub">private collection</span>
+        </div>
+        <div class="monthly-grid right" id="monthly-right"></div>
+        <div class="page-footer">Ordinary Archive</div>
+      </div>
+    </div>
+
+    <!-- 위클리 뷰 -->
+    <div id="view-weekly" class="spread" style="display:none;">
+      <div class="page page-left">
+        <div class="page-header">
+          <div><span class="month-num">05</span><span class="header-title">May's Weekly Archives(2027)</span></div>
+        </div>
+        <div class="weekly-grid" id="weekly-left"></div>
+      </div>
+      <div class="page">
+        <div class="page-header">
+          <span class="header-sub">May 3 - May 9</span>
+          <span class="header-sub">private collection</span>
+        </div>
+        <div class="weekly-grid" id="weekly-right"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 사진 자동 채우기 모달 -->
+  <div id="photo-modal">
+    <div class="modal-card">
+      <div class="modal-title">📷 사진 찍어 자동 채우기</div>
+      <div class="modal-desc">
+        다이어리 사진을 선택해 올릴 수 있습니다.<br/>
+        현재 화면(먼슬리/위클리)에 예시 손글씨 데이터가 어떻게 들어가는지 바로 테스트하려면 <b>데모 데이터 채우기</b>를 눌러보세요.
+      </div>
+      <input type="file" accept="image/*" capture="environment" id="photo-input" style="font-size:12px; width:100%;" />
+      <div class="modal-actions">
+        <button class="btn primary" onclick="fillDemoData()">데모 데이터 채우기</button>
+        <button class="btn" onclick="closePhotoModal()">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'ordinary_archive_2027_05_v1';
+    const PIN_KEY = 'ordinary_archive_pin_v1';
+    const WEATHERS = ['☀️', '⛅', '☁️', '🌧️', '❄️', '💨'];
+
+    let enteredPin = '';
+    let state = loadState();
+
+    function getSavedPin() {
+      return localStorage.getItem(PIN_KEY) || '1234';
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return { todos: {}, weather: {}, tab: 'monthly' };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('save-status').textContent = `✓ 자동 저장됨 (${hh}:${mm}:${ss})`;
+    }
+
+    /* PIN 잠금 */
+    function updateDots() {
+      const dots = document.querySelectorAll('.pin-dot');
+      dots.forEach((d, i) => d.classList.toggle('filled', i < enteredPin.length));
+    }
+    function pressKey(num) {
+      if (enteredPin.length >= 4) return;
+      enteredPin += num;
+      updateDots();
+      document.getElementById('lock-error').textContent = '';
+      if (enteredPin.length === 4) {
+        if (enteredPin === getSavedPin()) {
+          document.getElementById('lock-screen').style.display = 'none';
+          document.getElementById('app').style.display = 'block';
+          enteredPin = '';
+          updateDots();
+          renderAll();
+        } else {
+          document.getElementById('lock-error').textContent = '비밀번호가 일치하지 않습니다.';
+          enteredPin = '';
+          setTimeout(updateDots, 150);
+        }
+      }
+    }
+    function clearPin() { enteredPin = ''; updateDots(); }
+    function backPin() { enteredPin = enteredPin.slice(0, -1); updateDots(); }
+    function lockApp() {
+      document.getElementById('app').style.display = 'none';
+      document.getElementById('lock-screen').style.display = 'flex';
+    }
+    function changePin() {
+      const next = prompt('새로운 4자리 숫자 비밀번호를 입력하세요:');
+      if (next && /^\d{4}$/.test(next)) {
+        localStorage.setItem(PIN_KEY, next);
+        alert('비밀번호가 변경되었습니다.');
+      } else if (next !== null) {
+        alert('숫자 4자리로 입력해 주세요.');
+      }
+    }
+
+    /* 탭 전환 */
+    function switchTab(tab) {
+      state.tab = tab;
+      saveState();
+      document.getElementById('tab-monthly').classList.toggle('active', tab === 'monthly');
+      document.getElementById('tab-weekly').classList.toggle('active', tab === 'weekly');
+      document.getElementById('view-monthly').style.display = tab === 'monthly' ? 'grid' : 'none';
+      document.getElementById('view-weekly').style.display = tab === 'weekly' ? 'grid' : 'none';
+    }
+
+    /* 체크리스트 렌더링 헬퍼 */
+    function createTodoSection(key) {
+      const wrap = document.createElement('div');
+      wrap.className = 'todo-list';
+
+      const items = state.todos[key] || [];
+      items.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'todo-item';
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !!item.done;
+        cb.onchange = () => {
+          state.todos[key][idx].done = cb.checked;
+          txt.classList.toggle('done', cb.checked);
+          saveState();
+        };
+
+        const txt = document.createElement('input');
+        txt.type = 'text';
+        txt.value = item.text;
+        txt.className = 'todo-text' + (item.done ? ' done' : '');
+        txt.oninput = () => {
+          state.todos[key][idx].text = txt.value;
+          saveState();
+        };
+
+        const del = document.createElement('button');
+        del.className = 'todo-del';
+        del.textContent = '×';
+        del.onclick = () => {
+          state.todos[key].splice(idx, 1);
+          saveState();
+          renderAll();
+        };
+
+        row.appendChild(cb);
+        row.appendChild(txt);
+        row.appendChild(del);
+        wrap.appendChild(row);
+      });
+
+      const add = document.createElement('input');
+      add.type = 'text';
+      add.className = 'add-input';
+      add.placeholder = '+ 입력 후 엔터';
+      add.onkeydown = (e) => {
+        if (e.key === 'Enter' && add.value.trim()) {
+          if (!state.todos[key]) state.todos[key] = [];
+          state.todos[key].push({ text: add.value.trim(), done: false });
+          saveState();
+          renderAll();
+        }
+      };
+      wrap.appendChild(add);
+      return wrap;
+    }
+
+    function createDayLabel(num, holidayName) {
+      const div = document.createElement('div');
+      div.className = 'day-label';
+      if (holidayName) {
+        div.innerHTML = `<span class="holiday-circle">${num}</span><span class="holiday-name">${holidayName}</span>`;
+      } else {
+        div.textContent = num;
+      }
+      return div;
+    }
+
+    /* 먼슬리 렌더링 */
+    function renderMonthly() {
+      const leftEl = document.getElementById('monthly-left');
+      const rightEl = document.getElementById('monthly-right');
+      leftEl.innerHTML = '';
+      rightEl.innerHTML = '';
+
+      ['M', 'T', 'W'].forEach(d => {
+        const c = document.createElement('div'); c.className = 'dow-cell'; c.textContent = d; leftEl.appendChild(c);
+      });
+      ['T', 'F', 'S', 'S'].forEach(d => {
+        const c = document.createElement('div'); c.className = 'dow-cell'; c.textContent = d; rightEl.appendChild(c);
+      });
+
+      const leftRows = [
+        [null, null, null],
+        [{n:3, h:'대체휴일'}, {n:4}, {n:5, h:'어린이날'}],
+        [{n:10}, {n:11}, {n:12}],
+        [{n:17}, {n:18}, {n:19}],
+        [{split:[24, 31]}, {n:25}, {n:26}]
+      ];
+      const rightRows = [
+        [null, null, {n:1, h:'노동절'}, {n:2}],
+        [{n:6}, {n:7}, {n:8}, {n:9}],
+        [{n:13, h:'석가탄신일'}, {n:14}, {n:15}, {n:16}],
+        [{n:20}, {n:21}, {n:22}, {n:23}],
+        [{n:27}, {n:28}, {n:29}, {n:30}]
+      ];
+
+      function fill(container, rows) {
+        rows.forEach(row => row.forEach(item => {
+          const cell = document.createElement('div');
+          cell.className = 'day-cell';
+          if (item && item.split) {
+            const sc = document.createElement('div'); sc.className = 'split-cell';
+            const h1 = document.createElement('div'); h1.className = 'split-half';
+            h1.appendChild(createDayLabel(item.split[0]));
+            h1.appendChild(createTodoSection(`m-${item.split[0]}`));
+            const divider = document.createElement('div'); divider.className = 'split-divider';
+            const h2 = document.createElement('div'); h2.className = 'split-half';
+            h2.appendChild(createDayLabel(item.split[1]));
+            h2.appendChild(createTodoSection(`m-${item.split[1]}`));
+            sc.appendChild(h1); sc.appendChild(divider); sc.appendChild(h2);
+            cell.appendChild(sc);
+          } else if (item) {
+            cell.appendChild(createDayLabel(item.n, item.h));
+            cell.appendChild(createTodoSection(`m-${item.n}`));
+          }
+          container.appendChild(cell);
+        }));
+      }
+      fill(leftEl, leftRows);
+      fill(rightEl, rightRows);
+    }
+
+    /* 위클리 렌더링 */
+    function renderWeekly() {
+      const leftEl = document.getElementById('weekly-left');
+      const rightEl = document.getElementById('weekly-right');
+      leftEl.innerHTML = '';
+      rightEl.innerHTML = '';
+
+      // Routine & Special 박스
+      const rsBox = document.createElement('div');
+      rsBox.className = 'weekly-box';
+      const rTitle = document.createElement('div'); rTitle.className = 'weekly-box-title underline-title'; rTitle.textContent = 'Routine';
+      rsBox.appendChild(rTitle);
+      rsBox.appendChild(createTodoSection('w-routine'));
+      const sTitle = document.createElement('div'); sTitle.className = 'weekly-box-title underline-title'; sTitle.style.marginTop = '10px'; sTitle.textContent = 'Special';
+      rsBox.appendChild(sTitle);
+      rsBox.appendChild(createTodoSection('w-special'));
+      leftEl.appendChild(rsBox);
+
+      const leftDays = [
+        { key: 'w-mon', label: 'Mon / 3', holiday: 3 },
+        { key: 'w-tue', label: 'Tue / 4' },
+        { key: 'w-wed', label: 'Wed / 5', holiday: 5 }
+      ];
+      const rightDays = [
+        { key: 'w-thu', label: 'Thu / 6' },
+        { key: 'w-fri', label: 'Fri / 7' },
+        { key: 'w-sat', label: 'Sat / 8' },
+        { key: 'w-sun', label: 'Sun / 9' }
+      ];
+
+      function addDayBox(container, d) {
+        const box = document.createElement('div');
+        box.className = 'weekly-box';
+        const title = document.createElement('div');
+        title.className = 'weekly-box-title';
+        if (d.holiday) {
+          const prefix = d.label.split(' ')[0];
+          title.innerHTML = `${prefix} <span class="holiday-circle">${d.holiday}</span>`;
+        } else {
+          title.textContent = d.label;
+        }
+        box.appendChild(title);
+
+        // 날씨 아이콘 바
+        const wBar = document.createElement('div');
+        wBar.className = 'weather-bar';
+        WEATHERS.forEach(emoji => {
+          const wb = document.createElement('button');
+          wb.className = 'weather-btn' + (state.weather[d.key] === emoji ? ' selected' : '');
+          wb.textContent = emoji;
+          wb.onclick = () => {
+            state.weather[d.key] = (state.weather[d.key] === emoji) ? '' : emoji;
+            saveState();
+            renderWeekly();
+          };
+          wBar.appendChild(wb);
+        });
+        box.appendChild(wBar);
+        box.appendChild(createTodoSection(d.key));
+        container.appendChild(box);
+      }
+
+      leftDays.forEach(d => addDayBox(leftEl, d));
+      rightDays.forEach(d => addDayBox(rightEl, d));
+    }
+
+    function renderAll() {
+      renderMonthly();
+      renderWeekly();
+      switchTab(state.tab || 'monthly');
+    }
+
+    /* 사진 모달 & 데모 */
+    function openPhotoModal() { document.getElementById('photo-modal').style.display = 'flex'; }
+    function closePhotoModal() { document.getElementById('photo-modal').style.display = 'none'; }
+    function fillDemoData() {
+      if (state.tab === 'monthly') {
+        state.todos['m-3'] = [{ text: '가족 나들이', done: false }];
+        state.todos['m-5'] = [{ text: '어린이날 선물 준비', done: true }];
+        state.todos['m-13'] = [{ text: '휴식 & 정리', done: false }];
+      } else {
+        state.todos['w-routine'] = [{ text: '물 1L 마시기', done: true }, { text: '스트레칭 10분', done: false }];
+        state.todos['w-mon'] = [{ text: '장보기', done: false }];
+        state.weather['w-mon'] = '☀️';
+        state.weather['w-wed'] = '⛅';
+      }
+      saveState();
+      renderAll();
+      closePhotoModal();
+    }
+  </script>
+</body>
+</html>
