@@ -104,6 +104,7 @@
     }
     .btn:disabled { opacity: 0.35; cursor: not-allowed; }
     .btn.active, .btn.primary { background: var(--ink); color: #fff; }
+    .btn.warn { color: #e65100; border-color: #e65100; }
     .btn.danger { color: #c62828; border-color: #c62828; }
     .save-status { font-size: 11px; color: #2e7d32; font-weight: 600; }
 
@@ -438,6 +439,7 @@
       <div class="btn-group">
         <span class="save-status" id="save-status">✓ 자동 저장됨</span>
         <button class="btn" onclick="undoAction()">↩️ 되돌리기</button>
+        <button class="btn warn" onclick="clearCurrentView()">🧹 화면 지우기</button>
         <button class="btn danger" onclick="clearAllTodos()">🗑️ 모두 지우기</button>
         <button class="btn" onclick="changePin()">🔒 PIN</button>
         <button class="btn" onclick="lockApp()">잠그기</button>
@@ -588,6 +590,41 @@
       renderAll();
       if (currentDetailKey) renderDetailModalList();
       alert('직전 상태로 되돌렸습니다.');
+    }
+
+    function clearCurrentView() {
+      const isWeekly = state.tab === 'weekly';
+      if (isWeekly) {
+        const wKey = state.weekStart;
+        const [yy, mm, dd] = wKey.split('-').map(Number);
+        const start = new Date(yy, mm - 1, dd);
+        const end = new Date(yy, mm - 1, dd + 6);
+        const label = `${SHORT_MONTHS[start.getMonth()]} ${start.getDate()} - ${SHORT_MONTHS[end.getMonth()]} ${end.getDate()}`;
+        if (!confirm(`현재 보고 있는 위클리(${label})의 일정과 날씨만 지울까요? (되돌리기 버튼으로 복구 가능)`)) return;
+
+        pushHistory();
+        delete state.todos[`wr-${wKey}`];
+        delete state.todos[`ws-${wKey}`];
+        for (let i = 0; i < 7; i++) {
+          const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          const dk = dateKey(cur.getFullYear(), cur.getMonth() + 1, cur.getDate());
+          delete state.todos[`wd-${dk}`];
+          delete state.weather[dk];
+        }
+      } else {
+        const { y, m } = MONTHS[state.monthIdx || 0];
+        if (!confirm(`현재 보고 있는 먼슬리(${y}년 ${m}월)의 일정만 지울까요? (되돌리기 버튼으로 복구 가능)`)) return;
+
+        pushHistory();
+        const prefix = `m-${y}-${pad2(m)}-`;
+        Object.keys(state.todos).forEach(k => {
+          if (k.startsWith(prefix)) delete state.todos[k];
+        });
+      }
+      saveState();
+      renderAll();
+      if (currentDetailKey) closeDetailModal();
+      alert('현재 화면의 내용이 지워졌습니다.');
     }
 
     function clearAllTodos() {
