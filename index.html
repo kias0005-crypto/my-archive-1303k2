@@ -104,6 +104,7 @@
     }
     .btn:disabled { opacity: 0.35; cursor: not-allowed; }
     .btn.active, .btn.primary { background: var(--ink); color: #fff; }
+    .btn.danger { color: #c62828; border-color: #c62828; }
     .save-status { font-size: 11px; color: #2e7d32; font-weight: 600; }
 
     /* 다이어리 양면 */
@@ -353,6 +354,8 @@
       </div>
       <div class="btn-group">
         <span class="save-status" id="save-status">✓ 자동 저장됨</span>
+        <button class="btn" onclick="undoAction()">↩️ 되돌리기</button>
+        <button class="btn danger" onclick="clearAllTodos()">🗑️ 일정 모두 지우기</button>
         <button class="btn" onclick="changePin()">🔒 PIN 변경</button>
         <button class="btn" onclick="lockApp()">잠그기</button>
       </div>
@@ -413,7 +416,7 @@
     <div class="modal-card">
       <div class="modal-title">📷 사진 찍어 자동 채우기 (Gemini AI)</div>
       <div class="modal-desc" id="ocr-target-desc">
-        현재 화면의 달력/위클리 날짜에 맞춰 손글씨를 자동으로 인식해 채웁니다.
+        카메라 촬영 또는 갤러리에서 사진을 선택하면, 적혀있는 달과 손글씨를 자동으로 인식해 이동·채워줍니다.
       </div>
 
       <div class="api-box">
@@ -425,7 +428,7 @@
         <div id="api-key-status" style="font-size:11px; color:var(--muted); margin-top:4px;"></div>
       </div>
 
-      <input type="file" accept="image/*" capture="environment" id="photo-input" style="font-size:12px; width:100%;" />
+      <input type="file" accept="image/*" id="photo-input" style="font-size:12px; width:100%;" />
       <div id="ocr-status" class="ocr-status"></div>
 
       <div class="modal-actions">
@@ -472,6 +475,36 @@
 
     let enteredPin = '';
     let state = loadState();
+    let historyStack = [];
+
+    function pushHistory() {
+      historyStack.push(JSON.stringify({ todos: state.todos, weather: state.weather }));
+      if (historyStack.length > 20) historyStack.shift();
+    }
+
+    function undoAction() {
+      if (historyStack.length === 0) {
+        alert('되돌릴 이전 기록이 없습니다.');
+        return;
+      }
+      const prev = JSON.parse(historyStack.pop());
+      state.todos = prev.todos;
+      state.weather = prev.weather;
+      saveState();
+      renderAll();
+      alert('직전 상태로 되돌렸습니다.');
+    }
+
+    function clearAllTodos() {
+      if (confirm('저장된 모든 일정과 할 일을 지울까요? (PIN 번호와 API 키는 유지되며, 되돌리기 버튼으로 복구 가능)')) {
+        pushHistory();
+        state.todos = {};
+        state.weather = {};
+        saveState();
+        renderAll();
+        alert('모든 일정이 깔끔하게 지워졌습니다.');
+      }
+    }
 
     function getSavedPin() { return localStorage.getItem(PIN_KEY) || '1234'; }
     function pad2(n) { return String(n).padStart(2, '0'); }
@@ -614,6 +647,7 @@
         cb.type = 'checkbox';
         cb.checked = !!item.done;
         cb.onchange = () => {
+          pushHistory();
           state.todos[key][idx].done = cb.checked;
           txt.classList.toggle('done', cb.checked);
           saveState();
@@ -632,6 +666,7 @@
         del.className = 'todo-del';
         del.textContent = '×';
         del.onclick = () => {
+          pushHistory();
           state.todos[key].splice(idx, 1);
           saveState();
           renderAll();
@@ -649,6 +684,7 @@
       add.placeholder = '+ 입력 후 엔터';
       add.onkeydown = (e) => {
         if (e.key === 'Enter' && add.value.trim()) {
+          pushHistory();
           if (!state.todos[key]) state.todos[key] = [];
           state.todos[key].push({ text: add.value.trim(), done: false });
           saveState();
@@ -793,6 +829,7 @@
           wb.className = 'weather-btn' + (state.weather[k] === emoji ? ' selected' : '');
           wb.textContent = emoji;
           wb.onclick = () => {
+            pushHistory();
             state.weather[k] = (state.weather[k] === emoji) ? '' : emoji;
             saveState();
             renderWeekly();
@@ -832,8 +869,8 @@
       document.getElementById('ocr-status').className = 'ocr-status';
       const cur = MONTHS[state.monthIdx || 0];
       const desc = state.tab === 'weekly'
-        ? `현재 위클리(${state.weekStart} 주간)에 맞춰 손글씨를 인식합니다.`
-        : `현재 먼슬리(${cur.y}년 ${cur.m}월)에 맞춰 손글씨를 인식합니다.`;
+        ? `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 적혀있는 날짜와 손글씨를 인식해 채웁니다.`
+        : `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 사진의 연·월을 자동으로 인식해 해당 달로 이동합니다.`;
       document.getElementById('ocr-target-desc').textContent = desc;
       document.getElementById('photo-modal').style.display = 'flex';
     }
@@ -860,7 +897,7 @@
       return 1;
     }
 
-    /* 실제 Gemini API 사진 인식 (gemini-3.5-flash-lite) */
+    /* 실제 Gemini API 사진 인식 (gemini-3.5-flash-lite + 연/월 자동 인식) */
     async function runPhotoOCR() {
       const apiKey = (localStorage.getItem(API_KEY_STORAGE) || document.getElementById('api-key-input').value || '').trim();
       const fileInput = document.getElementById('photo-input');
@@ -880,7 +917,7 @@
 
       btn.disabled = true;
       status.className = 'ocr-status';
-      status.textContent = '⏳ AI가 사진 속 손글씨를 읽고 있습니다...';
+      status.textContent = '⏳ AI가 사진 속 연·월과 손글씨를 읽고 있습니다...';
 
       try {
         const file = fileInput.files[0];
@@ -889,20 +926,24 @@
         const isWeekly = state.tab === 'weekly';
 
         const prompt = isWeekly
-          ? `이 이미지는 위클리 다이어리 페이지입니다. 기준 주 시작일(월요일)은 ${state.weekStart} 입니다.
+          ? `이 이미지는 위클리 다이어리 페이지입니다. 이미지에 적힌 연도(year)와 월(month), 그리고 주 시작일(월요일, YYYY-MM-DD)을 먼저 파악하세요. 안 보이면 기준 주 시작일(${state.weekStart})을 사용하세요.
 사진 속 손글씨 일정과 할 일을 읽고 반드시 아래 JSON 형식으로만 답하세요(다른 설명 금지).
 {
+  "year": ${cur.y},
+  "month": ${cur.m},
   "routine": [{"text": "내용", "done": false}],
   "special": [{"text": "내용", "done": false}],
   "days": {
     "YYYY-MM-DD": [{"text": "내용", "done": false}]
   }
 }`
-          : `이 이미지는 ${cur.y}년 ${cur.m}월 먼슬리 다이어리(달력) 페이지입니다.
+          : `이 이미지는 먼슬리 다이어리(달력) 페이지입니다. 이미지에 적힌 연도(year)와 월(month)을 먼저 파악하세요(예: 1월이면 2027년 1월, 12월이면 2026년 12월 또는 2027년 12월). 안 보이면 현재 화면의 ${cur.y}년 ${cur.m}월을 기준으로 하세요.
 사진 속 날짜 칸의 손글씨 일정/메모를 모두 읽고 반드시 아래 JSON 형식으로만 답하세요(다른 설명 금지).
 {
+  "year": ${cur.y},
+  "month": ${cur.m},
   "days": {
-    "${cur.y}-${pad2(cur.m)}-01": [{"text": "내용", "done": false}]
+    "YYYY-MM-DD": [{"text": "내용", "done": false}]
   }
 }
 날짜 키는 반드시 YYYY-MM-DD 형식으로 맞추고, 체크 표시가 되어 있으면 done을 true로 하세요.`;
@@ -930,6 +971,16 @@
         const jsonStr = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
         const parsed = JSON.parse(jsonStr);
 
+        pushHistory();
+        let movedLabel = '';
+        if (parsed.year && parsed.month) {
+          const targetIdx = MONTHS.findIndex(item => item.y === Number(parsed.year) && item.m === Number(parsed.month));
+          if (targetIdx !== -1) {
+            state.monthIdx = targetIdx;
+            movedLabel = ` (${parsed.year}년 ${parsed.month}월로 이동됨)`;
+          }
+        }
+
         let added = 0;
         if (isWeekly) {
           const wKey = state.weekStart;
@@ -956,8 +1007,8 @@
         renderAll();
         status.className = 'ocr-status ok';
         status.textContent = added > 0
-          ? `✓ 완료! 총 ${added}개의 항목을 자동으로 채웠습니다.`
-          : '인식되었으나 새로 추가할 항목이 없습니다(이미 있거나 글씨가 안 보임).';
+          ? `✓ 완료! 총 ${added}개의 항목을 자동으로 채웠습니다.${movedLabel}`
+          : `인식되었으나 새로 추가할 항목이 없습니다.${movedLabel}`;
       } catch (err) {
         status.className = 'ocr-status error';
         status.textContent = `오류: ${err.message}`;
@@ -967,6 +1018,7 @@
     }
 
     function fillDemoData() {
+      pushHistory();
       const {y, m} = MONTHS[state.monthIdx || 0];
       const k1 = dateKey(y, m, 1);
       const k5 = dateKey(y, m, 5);
