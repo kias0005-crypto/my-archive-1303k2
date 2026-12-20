@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ordinary Archive - 2026.12 ~ 2027.12</title>
-    <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#222222" />
   <link rel="apple-touch-icon" href="./icon-512.png" />
   <style>
@@ -122,6 +122,7 @@
     }
     .btn:disabled { opacity: 0.35; cursor: not-allowed; }
     .btn.active, .btn.primary { background: var(--ink); color: #fff; }
+    .btn.info { color: #1565c0; border-color: #1565c0; }
     .btn.warn { color: #e65100; border-color: #e65100; }
     .btn.danger { color: #c62828; border-color: #c62828; }
     .save-status { font-size: 11px; color: #2e7d32; font-weight: 600; }
@@ -375,7 +376,7 @@
     .todo-del { border: none; background: transparent; color: #aaa; cursor: pointer; font-size: 15px; padding: 0 4px; flex-shrink: 0; }
     .page-footer { text-align: center; font-size: 10px; color: var(--muted); margin-top: 8px; letter-spacing: 0.5px; }
 
-    /* 팝업 카테고리 섹션 (일반 / 가족) */
+    /* 팝업 카테고리 섹션 (일반 / 가족 / 미완료 날짜 그룹) */
     .detail-section {
       border: 1px solid var(--soft-line);
       border-radius: 6px;
@@ -394,10 +395,19 @@
       color: var(--ink);
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: 4px;
     }
     .detail-section.family .detail-section-title {
       color: var(--family-ink);
+    }
+    .count-badge {
+      font-size: 11px;
+      font-weight: 700;
+      background: #1565c0;
+      color: #fff;
+      padding: 1px 7px;
+      border-radius: 999px;
     }
 
     /* 공통 모달 */
@@ -561,11 +571,29 @@
 
     <!-- 하단 도구 바 -->
     <div class="bottom-bar">
+      <button class="btn info" onclick="openUndoneModal()">📋 미완료 모음</button>
       <button class="btn" onclick="undoAction()">↩️ 되돌리기</button>
       <button class="btn warn" onclick="clearCurrentView()">🧹 화면 지우기</button>
       <button class="btn danger" onclick="clearAllTodos()">🗑️ 모두 지우기</button>
       <button class="btn" onclick="changePin()">🔒 PIN</button>
       <button class="btn" onclick="lockApp()">잠그기</button>
+    </div>
+  </div>
+
+  <!-- 데일리 미완료 일정 모음 모달 -->
+  <div id="undone-modal" class="modal-overlay" onclick="if(event.target===this) closeUndoneModal()">
+    <div class="modal-card">
+      <div class="modal-title">
+        <span>📋 데일리 미완료 모음</span>
+        <span id="undone-total-badge" class="count-badge">0</span>
+      </div>
+      <div class="modal-desc">
+        위클리 날짜 칸(데일리)에서 아직 체크하지 않은 일정입니다. 체크하면 완료 처리되어 목록에서 빠집니다.
+      </div>
+      <div class="modal-body-scroll" id="undone-modal-body"></div>
+      <div class="modal-actions">
+        <button class="btn" onclick="closeUndoneModal()">닫기</button>
+      </div>
     </div>
   </div>
 
@@ -668,6 +696,7 @@
       saveState();
       renderAll();
       if (currentDetailKey) renderDetailModalBody();
+      if (document.getElementById('undone-modal').style.display === 'flex') renderUndoneModalBody();
       alert('직전 상태로 되돌렸습니다.');
     }
 
@@ -714,6 +743,7 @@
         saveState();
         renderAll();
         if (currentDetailKey) renderDetailModalBody();
+        if (document.getElementById('undone-modal').style.display === 'flex') renderUndoneModalBody();
         alert('모든 일정이 깔끔하게 지워졌습니다.');
       }
     }
@@ -843,6 +873,102 @@
       document.getElementById('view-weekly').style.display = isM ? 'none' : 'grid';
       document.getElementById('monthly-nav').style.display = isM ? 'flex' : 'none';
       document.getElementById('weekly-nav').style.display = isM ? 'none' : 'flex';
+    }
+
+    /* 데일리 미완료 모음 모달 */
+    function openUndoneModal() {
+      renderUndoneModalBody();
+      document.getElementById('undone-modal').style.display = 'flex';
+    }
+    function closeUndoneModal() {
+      document.getElementById('undone-modal').style.display = 'none';
+      renderAll();
+    }
+    function renderUndoneModalBody() {
+      const body = document.getElementById('undone-modal-body');
+      body.innerHTML = '';
+
+      const keys = Object.keys(state.todos)
+        .filter(k => k.startsWith('wd-'))
+        .sort();
+
+      let totalUndone = 0;
+
+      keys.forEach(k => {
+        const list = state.todos[k] || [];
+        const undoneEntries = list
+          .map((item, idx) => ({ item, idx }))
+          .filter(entry => !entry.item.done && String(entry.item.text || '').trim() !== '');
+
+        if (undoneEntries.length === 0) return;
+
+        totalUndone += undoneEntries.length;
+
+        const dk = k.replace('wd-', '');
+        const [yy, mm, dd] = dk.split('-').map(Number);
+        const dow = (new Date(yy, mm - 1, dd).getDay() + 6) % 7;
+
+        const section = document.createElement('div');
+        section.className = 'detail-section';
+
+        const title = document.createElement('div');
+        title.className = 'detail-section-title';
+        title.innerHTML = `<span>${yy}년 ${mm}월 ${dd}일 (${DAY_KO[dow]})</span><span style="font-size:11px; color:var(--muted);">${undoneEntries.length}건</span>`;
+        section.appendChild(title);
+
+        const listWrap = document.createElement('div');
+        listWrap.className = 'todo-list';
+
+        undoneEntries.forEach(({ item, idx }) => {
+          const row = document.createElement('div');
+          row.className = 'todo-item';
+
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = false;
+          cb.onchange = () => {
+            pushHistory();
+            state.todos[k][idx].done = true;
+            saveState();
+            renderUndoneModalBody();
+            renderAll();
+          };
+
+          const txt = document.createElement('input');
+          txt.type = 'text';
+          txt.value = item.text;
+          txt.className = 'todo-text';
+          txt.oninput = () => {
+            state.todos[k][idx].text = txt.value;
+            saveState();
+          };
+
+          const del = document.createElement('button');
+          del.className = 'todo-del';
+          del.textContent = '×';
+          del.onclick = () => {
+            pushHistory();
+            state.todos[k].splice(idx, 1);
+            saveState();
+            renderUndoneModalBody();
+            renderAll();
+          };
+
+          row.appendChild(cb);
+          row.appendChild(txt);
+          row.appendChild(del);
+          listWrap.appendChild(row);
+        });
+
+        section.appendChild(listWrap);
+        body.appendChild(section);
+      });
+
+      document.getElementById('undone-total-badge').textContent = totalUndone;
+
+      if (totalUndone === 0) {
+        body.innerHTML = '<div class="empty-msg">🎉 미완료된 데일리 일정이 없습니다!</div>';
+      }
     }
 
     /* 공통 상세 모달 (먼슬리: 일반 + 가족칸 / 위클리: 단일) */
