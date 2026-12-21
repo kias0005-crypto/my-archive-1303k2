@@ -125,6 +125,8 @@
     .btn.info { color: #1565c0; border-color: #1565c0; }
     .btn.warn { color: #e65100; border-color: #e65100; }
     .btn.danger { color: #c62828; border-color: #c62828; }
+    .btn.routine-btn { color: #2e7d32; border-color: #2e7d32; padding: 6px 7px; font-size: 11px; }
+    .btn.special-btn { color: #6a1b9a; border-color: #6a1b9a; padding: 6px 7px; font-size: 11px; }
     .save-status { font-size: 11px; color: #2e7d32; font-weight: 600; }
 
     /* 먼슬리 (월~일 7칸 고정) */
@@ -360,8 +362,8 @@
 
     /* 상세 모달 내 체크리스트 아이템 */
     .todo-list { display: flex; flex-direction: column; gap: 6px; flex: 1; }
-    .todo-item { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; }
-    .todo-item input[type="checkbox"] { margin-top: 3px; cursor: pointer; flex-shrink: 0; }
+    .todo-item { display: flex; align-items: center; gap: 5px; font-size: 13px; }
+    .todo-item input[type="checkbox"] { cursor: pointer; flex-shrink: 0; }
     .todo-text {
       flex: 1;
       border: none;
@@ -373,7 +375,19 @@
       min-width: 0;
     }
     .todo-text.done { text-decoration: line-through; color: var(--muted); }
-    .todo-del { border: none; background: transparent; color: #aaa; cursor: pointer; font-size: 15px; padding: 0 4px; flex-shrink: 0; }
+    .quick-tag-btn {
+      border: 1px solid #ccc;
+      background: #fafafa;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 3px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .quick-tag-btn.r { color: #2e7d32; border-color: #a5d6a7; background: #f1f8f1; }
+    .quick-tag-btn.s { color: #6a1b9a; border-color: #ce93d8; background: #faf2fc; }
+    .todo-del { border: none; background: transparent; color: #aaa; cursor: pointer; font-size: 15px; padding: 0 3px; flex-shrink: 0; }
     .page-footer { text-align: center; font-size: 10px; color: var(--muted); margin-top: 8px; letter-spacing: 0.5px; }
 
     /* 팝업 카테고리 섹션 (일반 / 가족 / 미완료 날짜 그룹) */
@@ -425,7 +439,7 @@
       background: var(--paper);
       border: 1.5px solid var(--line);
       padding: 20px;
-      max-width: 400px;
+      max-width: 420px;
       width: 100%;
       border-radius: 8px;
       max-height: 85vh;
@@ -465,9 +479,10 @@
     .modal-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 
     /* 날짜 상세 모달 전용 입력 줄 */
-    .day-add-row { display: flex; gap: 6px; margin-top: 8px; }
+    .day-add-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
     .day-add-input {
       flex: 1;
+      min-width: 120px;
       border: 1px solid var(--line);
       border-radius: 4px;
       padding: 6px 8px;
@@ -597,7 +612,7 @@
     </div>
   </div>
 
-  <!-- 공통 상세 일정 모달 (먼슬리: 일반 + 가족칸 / 위클리: 단일) -->
+  <!-- 공통 상세 일정 모달 (먼슬리: 일반 + 가족칸 / 위클리 데일리: +R / +S 자동 추가) -->
   <div id="detail-modal" class="modal-overlay" onclick="if(event.target===this) closeDetailModal()">
     <div class="modal-card">
       <div class="modal-title">
@@ -679,6 +694,7 @@
     let historyStack = [];
     let currentDetailKey = null;
     let currentFamilyKey = null;
+    let currentWeekKeyForDaily = null;
 
     function pushHistory() {
       historyStack.push(JSON.stringify({ todos: state.todos, weather: state.weather }));
@@ -971,10 +987,11 @@
       }
     }
 
-    /* 공통 상세 모달 (먼슬리: 일반 + 가족칸 / 위클리: 단일) */
-    function openDetailModal(todoKey, titleText, holidayText = '', familyKey = null) {
+    /* 공통 상세 모달 (먼슬리: 일반 + 가족칸 / 위클리 데일리: +Routine / +Special) */
+    function openDetailModal(todoKey, titleText, holidayText = '', familyKey = null, weekKeyForDaily = null) {
       currentDetailKey = todoKey;
       currentFamilyKey = familyKey;
+      currentWeekKeyForDaily = weekKeyForDaily;
       document.getElementById('detail-modal-title').textContent = titleText;
       document.getElementById('detail-modal-holiday').textContent = holidayText;
       renderDetailModalBody();
@@ -985,10 +1002,22 @@
       document.getElementById('detail-modal').style.display = 'none';
       currentDetailKey = null;
       currentFamilyKey = null;
+      currentWeekKeyForDaily = null;
       renderAll();
     }
 
-    function buildCategorySection(todoKey, labelText, placeholderText, isFamily) {
+    function copyToWeeklyCategory(targetKey, text, labelName) {
+      const added = appendTodo(targetKey, text, false);
+      saveState();
+      renderAll();
+      if (added > 0) {
+        alert(`"${text}" 항목을 ${labelName}에 추가했습니다.`);
+      } else {
+        alert(`"${text}" 항목은 이미 ${labelName}에 있습니다.`);
+      }
+    }
+
+    function buildCategorySection(todoKey, labelText, placeholderText, isFamily, weekKeyForDaily = null) {
       const section = document.createElement('div');
       section.className = 'detail-section' + (isFamily ? ' family' : '');
 
@@ -1031,6 +1060,32 @@
             saveState();
           };
 
+          row.appendChild(cb);
+          row.appendChild(txt);
+
+          if (weekKeyForDaily) {
+            const rBtn = document.createElement('button');
+            rBtn.className = 'quick-tag-btn r';
+            rBtn.title = 'Routine으로 보내기';
+            rBtn.textContent = 'R';
+            rBtn.onclick = () => {
+              pushHistory();
+              copyToWeeklyCategory(`wr-${weekKeyForDaily}`, state.todos[todoKey][idx].text, 'Routine');
+            };
+
+            const sBtn = document.createElement('button');
+            sBtn.className = 'quick-tag-btn s';
+            sBtn.title = 'Special로 보내기';
+            sBtn.textContent = 'S';
+            sBtn.onclick = () => {
+              pushHistory();
+              copyToWeeklyCategory(`ws-${weekKeyForDaily}`, state.todos[todoKey][idx].text, 'Special');
+            };
+
+            row.appendChild(rBtn);
+            row.appendChild(sBtn);
+          }
+
           const del = document.createElement('button');
           del.className = 'todo-del';
           del.textContent = '×';
@@ -1042,8 +1097,6 @@
             renderAll();
           };
 
-          row.appendChild(cb);
-          row.appendChild(txt);
           row.appendChild(del);
           listWrap.appendChild(row);
         });
@@ -1058,26 +1111,47 @@
       inp.className = 'day-add-input';
       inp.placeholder = placeholderText;
 
-      const addBtn = document.createElement('button');
-      addBtn.className = 'btn primary';
-      addBtn.textContent = '추가';
-
-      const doAdd = () => {
+      const doAdd = (extraTargetKey = null) => {
         const val = inp.value.trim();
         if (!val) return;
         pushHistory();
         if (!state.todos[todoKey]) state.todos[todoKey] = [];
         state.todos[todoKey].push({ text: val, done: false });
+        if (extraTargetKey) {
+          appendTodo(extraTargetKey, val, false);
+        }
         saveState();
         renderDetailModalBody();
         renderAll();
       };
 
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn primary';
+      addBtn.textContent = '추가';
+      addBtn.onclick = () => doAdd();
+
       inp.onkeydown = (e) => { if (e.key === 'Enter') doAdd(); };
-      addBtn.onclick = doAdd;
 
       addRow.appendChild(inp);
       addRow.appendChild(addBtn);
+
+      if (weekKeyForDaily) {
+        const addRBtn = document.createElement('button');
+        addRBtn.className = 'btn routine-btn';
+        addRBtn.textContent = '+ R';
+        addRBtn.title = '데일리 + Routine에 동시 추가';
+        addRBtn.onclick = () => doAdd(`wr-${weekKeyForDaily}`);
+
+        const addSBtn = document.createElement('button');
+        addSBtn.className = 'btn special-btn';
+        addSBtn.textContent = '+ S';
+        addSBtn.title = '데일리 + Special에 동시 추가';
+        addSBtn.onclick = () => doAdd(`ws-${weekKeyForDaily}`);
+
+        addRow.appendChild(addRBtn);
+        addRow.appendChild(addSBtn);
+      }
+
       section.appendChild(addRow);
 
       return section;
@@ -1091,6 +1165,8 @@
       if (currentFamilyKey) {
         body.appendChild(buildCategorySection(currentDetailKey, '📌 일반 일정', '새 일정 입력 후 추가...', false));
         body.appendChild(buildCategorySection(currentFamilyKey, '👨‍👩‍👦 가족칸', '가족 일정 입력 후 추가...', true));
+      } else if (currentWeekKeyForDaily) {
+        body.appendChild(buildCategorySection(currentDetailKey, '📌 데일리 일정 (+R: Routine / +S: Special 자동 추가)', '새 일정 입력 후 버튼 선택...', false, currentWeekKeyForDaily));
       } else {
         body.appendChild(buildCategorySection(currentDetailKey, '📌 일정 / 할 일', '새 일정 입력 후 추가...', false));
       }
@@ -1294,7 +1370,7 @@
 
         const box = document.createElement('div');
         box.className = 'weekly-box';
-        box.onclick = () => openDetailModal(`wd-${k}`, `${cy}년 ${cm}월 ${cd}일 (${DAY_KO[i]}) - 위클리`, hol || '');
+        box.onclick = () => openDetailModal(`wd-${k}`, `${cy}년 ${cm}월 ${cd}일 (${DAY_KO[i]}) - 위클리`, hol || '', null, wKey);
 
         const title = document.createElement('div');
         title.className = 'weekly-box-title';
