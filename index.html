@@ -139,13 +139,56 @@
     .page-header {
       display: flex;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
+      gap: 8px;
       margin-bottom: 8px;
       font-size: 11px;
+    }
+    .page-header-left {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      min-width: 0;
     }
     .month-num { font-size: 20px; font-weight: 800; margin-right: 6px; }
     .header-title { font-weight: 600; font-size: 12px; }
     .header-sub { color: var(--muted); font-size: 10px; }
+
+    /* 이달의 메인 할 일 네모 박스 */
+    .monthly-main-todo {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1.2px solid var(--line);
+      background: #faf9f6;
+      border-radius: 4px;
+      padding: 4px 8px;
+      min-width: 145px;
+      max-width: 240px;
+      flex: 1;
+    }
+    .monthly-main-todo input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+      flex-shrink: 0;
+      accent-color: var(--ink);
+    }
+    .monthly-main-todo input[type="text"] {
+      border: none;
+      background: transparent;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      outline: none;
+      width: 100%;
+      min-width: 0;
+      font-family: inherit;
+    }
+    .monthly-main-todo input[type="text"].done {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
 
     .monthly-grid-7 {
       display: grid;
@@ -656,6 +699,8 @@
       .memo-sidebar { max-height: 180px; }
       .custom-tag-row { margin-left: 0; width: 100%; margin-top: 4px; }
       .custom-tag-input { flex: 1; }
+      .monthly-main-todo { min-width: 130px; max-width: 165px; padding: 3px 6px; }
+      .monthly-main-todo input[type="text"] { font-size: 11px; }
     }
   </style>
 </head>
@@ -714,11 +759,17 @@
       <button class="btn" id="btn-next-week" onclick="moveWeek(1)">다음 주 ▶</button>
     </div>
 
-    <!-- 먼슬리 뷰 (월~일 7칸 고정 + 아래 1/4 가족칸) -->
+    <!-- 먼슬리 뷰 (월~일 7칸 고정 + 아래 1/4 가족칸 + 이달의 메인 할 일 네모 박스) -->
     <div id="view-monthly" class="monthly-card">
       <div class="page-header">
-        <div><span class="month-num" id="m-num">12</span><span class="header-title" id="m-title">December's Monthly Archives(2026)</span></div>
-        <span class="header-sub">날짜를 누르면 상세·가족 칸 창이 열립니다</span>
+        <div class="page-header-left">
+          <span class="month-num" id="m-num">12</span>
+          <span class="header-title" id="m-title">December's Monthly Archives(2026)</span>
+        </div>
+        <div class="monthly-main-todo" title="이 달의 메인 할 일">
+          <input type="checkbox" id="m-main-check" onchange="saveMonthlyMainTodo()" />
+          <input type="text" id="m-main-input" placeholder="이 달의 메인 할 일" oninput="saveMonthlyMainTodo()" />
+        </div>
       </div>
       <div class="monthly-grid-7" id="monthly-grid"></div>
       <div class="page-footer">Ordinary Archive</div>
@@ -904,7 +955,8 @@
         todos: state.todos,
         weather: state.weather,
         memos: state.memos,
-        customTags: state.customTags
+        customTags: state.customTags,
+        monthlyMainTodos: state.monthlyMainTodos
       }));
       if (historyStack.length > 20) historyStack.shift();
     }
@@ -919,6 +971,7 @@
       state.weather = prev.weather;
       if (prev.memos) state.memos = prev.memos;
       if (prev.customTags) state.customTags = prev.customTags;
+      if (prev.monthlyMainTodos) state.monthlyMainTodos = prev.monthlyMainTodos;
       saveState();
       renderAll();
       if (currentDetailKey) renderDetailModalBody();
@@ -959,6 +1012,7 @@
         Object.keys(state.todos).forEach(k => {
           if (k.startsWith(`m-${ym}`) || k.startsWith(`mf-${ym}`)) delete state.todos[k];
         });
+        if (state.monthlyMainTodos) delete state.monthlyMainTodos[`${y}-${pad2(m)}`];
       }
       saveState();
       renderAll();
@@ -971,6 +1025,7 @@
         pushHistory();
         state.todos = {};
         state.weather = {};
+        state.monthlyMainTodos = {};
         saveState();
         renderAll();
         if (currentDetailKey) renderDetailModalBody();
@@ -996,6 +1051,7 @@
           const parsed = JSON.parse(raw);
           if (!Array.isArray(parsed.memos)) parsed.memos = [];
           if (!Array.isArray(parsed.customTags)) parsed.customTags = [];
+          if (!parsed.monthlyMainTodos || typeof parsed.monthlyMainTodos !== 'object') parsed.monthlyMainTodos = {};
           return parsed;
         }
       } catch (e) {}
@@ -1004,6 +1060,7 @@
         weather: {},
         memos: [],
         customTags: [],
+        monthlyMainTodos: {},
         activeMemoId: null,
         tab: 'monthly',
         monthIdx: 0,
@@ -1016,6 +1073,18 @@
       const now = new Date();
       document.getElementById('save-status').textContent =
         `✓ 자동 저장됨 (${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())})`;
+    }
+
+    /* 이달의 메인 할 일 저장 */
+    function saveMonthlyMainTodo() {
+      const { y, m } = MONTHS[state.monthIdx || 0];
+      const key = `${y}-${pad2(m)}`;
+      if (!state.monthlyMainTodos) state.monthlyMainTodos = {};
+      const cb = document.getElementById('m-main-check');
+      const inp = document.getElementById('m-main-input');
+      state.monthlyMainTodos[key] = { text: inp.value, done: cb.checked };
+      inp.classList.toggle('done', cb.checked);
+      saveState();
     }
 
     /* PIN 잠금 */
@@ -1662,7 +1731,7 @@
       return wrap;
     }
 
-    /* 먼슬리 렌더링 (월~일 7칸 고정 + 아래 1/4 가족칸 + 클릭 시 상세창) */
+    /* 먼슬리 렌더링 (월~일 7칸 고정 + 아래 1/4 가족칸 + 이달의 메인 할 일 네모 박스) */
     function renderMonthly() {
       const idx = state.monthIdx || 0;
       const {y, m} = MONTHS[idx];
@@ -1671,6 +1740,16 @@
       document.getElementById('btn-next-month').disabled = idx === MONTHS.length - 1;
       document.getElementById('m-num').textContent = pad2(m);
       document.getElementById('m-title').textContent = `${MONTH_NAMES[m - 1]}'s Monthly Archives(${y})`;
+
+      // 이달의 메인 할 일 불러오기
+      if (!state.monthlyMainTodos) state.monthlyMainTodos = {};
+      const mKey = `${y}-${pad2(m)}`;
+      const mainTodo = state.monthlyMainTodos[mKey] || { text: '', done: false };
+      const mainCheck = document.getElementById('m-main-check');
+      const mainInput = document.getElementById('m-main-input');
+      mainCheck.checked = !!mainTodo.done;
+      mainInput.value = mainTodo.text || '';
+      mainInput.classList.toggle('done', !!mainTodo.done);
 
       const grid = document.getElementById('monthly-grid');
       grid.innerHTML = '';
