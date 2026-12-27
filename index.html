@@ -1859,9 +1859,12 @@
       document.getElementById('api-key-status').textContent = savedKey ? '✓ API 키가 저장되어 있습니다.' : '아직 저장된 API 키가 없습니다.';
       document.getElementById('ocr-status').textContent = '';
       document.getElementById('ocr-status').className = 'ocr-status';
-      const desc = state.tab === 'weekly'
-        ? `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 적혀있는 주간 날짜와 손글씨를 인식해 해당 주로 이동·채웁니다.`
-        : `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 사진의 연·월을 자동으로 인식해 해당 달로 이동합니다.`;
+      let desc = `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 사진의 연·월을 자동으로 인식해 해당 달로 이동합니다.`;
+      if (state.tab === 'weekly') {
+        desc = `카메라 촬영 또는 갤러리에서 사진을 선택하세요. 적혀있는 주간 날짜와 손글씨를 인식해 해당 주로 이동·채웁니다.`;
+      } else if (state.tab === 'memo') {
+        desc = `손글씨 메모·노트·문서 사진을 선택하세요. AI가 글씨와 날짜, 어울리는 카테고리 태그를 인식해 새 메모로 저장합니다.`;
+      }
       document.getElementById('ocr-target-desc').textContent = desc;
       document.getElementById('photo-modal').style.display = 'flex';
     }
@@ -1888,7 +1891,7 @@
       return 1;
     }
 
-    /* 실제 Gemini API 사진 인식 (gemini-3.5-flash-lite + 먼슬리 연/월 및 위클리 주간 날짜 자동 인식) */
+    /* 실제 Gemini API 사진 인식 (먼슬리 + 위클리 + 메모 탭 지원) */
     async function runPhotoOCR() {
       const apiKey = (localStorage.getItem(API_KEY_STORAGE) || document.getElementById('api-key-input').value || '').trim();
       const fileInput = document.getElementById('photo-input');
@@ -1902,22 +1905,36 @@
       }
       if (!fileInput.files || !fileInput.files[0]) {
         status.className = 'ocr-status error';
-        status.textContent = '인식할 다이어리 사진을 먼저 선택하거나 촬영해 주세요.';
+        status.textContent = '인식할 사진을 먼저 선택하거나 촬영해 주세요.';
         return;
       }
 
       btn.disabled = true;
       status.className = 'ocr-status';
-      status.textContent = '⏳ AI가 사진 속 날짜와 손글씨를 읽고 있습니다...';
+      status.textContent = '⏳ AI가 사진 속 글씨를 읽고 있습니다...';
 
       try {
         const file = fileInput.files[0];
         const base64Data = await fileToBase64(file);
         const cur = MONTHS[state.monthIdx || 0];
         const isWeekly = state.tab === 'weekly';
+        const isMemo = state.tab === 'memo';
 
-        const prompt = isWeekly
-          ? `이 이미지는 위클리 다이어리 페이지입니다. 이미지에 적힌 연도(year), 월(month), 그리고 이 페이지가 해당하는 주의 월요일 날짜(weekStart, YYYY-MM-DD 형식)를 가장 먼저 파악하세요. 날짜가 안 보이면 현재 기준(${state.weekStart})을 사용하세요.
+        let prompt = '';
+        if (isMemo) {
+          const allTags = getAllMemoTags().join(', ');
+          prompt = `이 이미지는 손글씨 메모, 노트 또는 문서 사진입니다.
+사진 속 글씨를 최대한 정확하게 읽고 줄바꿈을 유지해 본문(content)에 담아주세요.
+날짜가 적혀 있으면 dateTitle에 "YYYY년 M월 D일 (요일)" 형식으로 넣고, 날짜가 안 보이면 "${getTodayFormatted()}"을 사용하세요.
+내용과 잘 어울리는 카테고리 태그를 기존 태그(${allTags}) 중에서 0~2개 고르세요.
+반드시 아래 JSON 형식으로만 답하세요(다른 설명 금지).
+{
+  "dateTitle": "${getTodayFormatted()}",
+  "content": "인식된 본문 내용",
+  "tags": ["#업무"]
+}`;
+        } else if (isWeekly) {
+          prompt = `이 이미지는 위클리 다이어리 페이지입니다. 이미지에 적힌 연도(year), 월(month), 그리고 이 페이지가 해당하는 주의 월요일 날짜(weekStart, YYYY-MM-DD 형식)를 가장 먼저 파악하세요. 날짜가 안 보이면 현재 기준(${state.weekStart})을 사용하세요.
 사진 속 손글씨 일정과 할 일을 읽고 반드시 아래 JSON 형식으로만 답하세요(다른 설명 금지).
 {
   "year": ${cur.y},
@@ -1929,8 +1946,9 @@
     "YYYY-MM-DD": [{"text": "내용", "done": false}]
   }
 }
-날짜 키는 반드시 YYYY-MM-DD 형식으로 맞추고, 체크 표시가 되어 있으면 done을 true로 하세요.`
-          : `이 이미지는 먼슬리 다이어리(달력) 페이지입니다. 이미지에 적힌 연도(year)와 월(month)을 먼저 파악하세요(예: 1월이면 2027년 1월, 12월이면 2026년 12월 또는 2027년 12월). 안 보이면 현재 화면의 ${cur.y}년 ${cur.m}월을 기준으로 하세요.
+날짜 키는 반드시 YYYY-MM-DD 형식으로 맞추고, 체크 표시가 되어 있으면 done을 true로 하세요.`;
+        } else {
+          prompt = `이 이미지는 먼슬리 다이어리(달력) 페이지입니다. 이미지에 적힌 연도(year)와 월(month)을 먼저 파악하세요(예: 1월이면 2027년 1월, 12월이면 2026년 12월 또는 2027년 12월). 안 보이면 현재 화면의 ${cur.y}년 ${cur.m}월을 기준으로 하세요.
 사진 속 날짜 칸의 손글씨 일정/메모를 모두 읽고 반드시 아래 JSON 형식으로만 답하세요(다른 설명 금지).
 {
   "year": ${cur.y},
@@ -1940,6 +1958,7 @@
   }
 }
 날짜 키는 반드시 YYYY-MM-DD 형식으로 맞추고, 체크 표시가 되어 있으면 done을 true로 하세요.`;
+        }
 
         const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: 'POST',
@@ -1965,6 +1984,30 @@
         const parsed = JSON.parse(jsonStr);
 
         pushHistory();
+
+        if (isMemo) {
+          const content = String(parsed.content || '').trim();
+          const dateTitle = String(parsed.dateTitle || getTodayFormatted()).trim() || getTodayFormatted();
+          const tags = Array.isArray(parsed.tags)
+            ? parsed.tags.map(t => normalizeTag(t)).filter(Boolean)
+            : [];
+          if (!content) {
+            status.className = 'ocr-status error';
+            status.textContent = '사진에서 인식된 글씨가 없습니다.';
+            return;
+          }
+          if (!Array.isArray(state.memos)) state.memos = [];
+          const id = 'memo-' + Date.now();
+          state.memos.unshift({ id, dateTitle, content, tags });
+          state.activeMemoId = id;
+          activeMemoFilter = 'ALL';
+          saveState();
+          renderMemo();
+          status.className = 'ocr-status ok';
+          status.textContent = `✓ 완료! 새 메모(${dateTitle})로 저장했습니다.`;
+          return;
+        }
+
         let movedLabel = '';
         if (parsed.year && parsed.month) {
           const targetIdx = MONTHS.findIndex(item => item.y === Number(parsed.year) && item.m === Number(parsed.month));
@@ -2031,6 +2074,21 @@
 
     function fillDemoData() {
       pushHistory();
+      if (state.tab === 'memo') {
+        const id = 'memo-' + Date.now();
+        state.memos.unshift({
+          id,
+          dateTitle: getTodayFormatted(),
+          content: '데모 메모입니다.\n사진 자동 채우기로 손글씨도 바로 옮길 수 있습니다.',
+          tags: ['#업무']
+        });
+        state.activeMemoId = id;
+        activeMemoFilter = 'ALL';
+        saveState();
+        renderMemo();
+        closePhotoModal();
+        return;
+      }
       const {y, m} = MONTHS[state.monthIdx || 0];
       const k1 = dateKey(y, m, 1);
       const k5 = dateKey(y, m, 5);
