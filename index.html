@@ -360,12 +360,38 @@
     }
     .weather-btn.selected { opacity: 1; border-color: var(--line); background: #f0eee9; }
 
-    /* 메모 뷰 */
+    /* 메모 뷰 & 카테고리 태그 */
     .memo-card {
       background: var(--paper);
       border: 1.5px solid var(--line);
       box-shadow: 0 6px 20px rgba(0,0,0,0.05);
       padding: 14px;
+    }
+    .memo-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--soft-line);
+      align-items: center;
+    }
+    .tag-chip {
+      border: 1px solid var(--soft-line);
+      background: #faf9f6;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.12s;
+    }
+    .tag-chip:hover { border-color: var(--ink); color: var(--ink); }
+    .tag-chip.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
     }
     .memo-layout {
       display: grid;
@@ -403,6 +429,20 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .memo-item-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-bottom: 4px;
+    }
+    .mini-tag {
+      font-size: 9px;
+      font-weight: 600;
+      background: #eeeae1;
+      color: #444;
+      padding: 1px 5px;
+      border-radius: 999px;
+    }
     .memo-item-preview {
       font-size: 11px;
       color: var(--muted);
@@ -436,10 +476,33 @@
       outline: none;
       font-family: inherit;
     }
+    .memo-tag-editor {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed var(--soft-line);
+    }
+    .custom-tag-row {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      margin-left: auto;
+    }
+    .custom-tag-input {
+      width: 105px;
+      border: 1px solid var(--soft-line);
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-size: 11px;
+      outline: none;
+      background: #faf9f6;
+    }
     .memo-textarea {
       flex: 1;
       width: 100%;
-      min-height: 320px;
+      min-height: 290px;
       border: none;
       outline: none;
       resize: vertical;
@@ -591,6 +654,8 @@
       .weekly-box { height: 132px; padding: 6px; }
       .memo-layout { grid-template-columns: 1fr; }
       .memo-sidebar { max-height: 180px; }
+      .custom-tag-row { margin-left: 0; width: 100%; margin-top: 4px; }
+      .custom-tag-input { flex: 1; }
     }
   </style>
 </head>
@@ -677,12 +742,13 @@
       </div>
     </div>
 
-    <!-- 메모 뷰 (상단 오늘 년·월·일 자동 입력) -->
+    <!-- 메모 뷰 (상단 오늘 년·월·일 자동 입력 + 카테고리 태그) -->
     <div id="view-memo" class="memo-card" style="display:none;">
       <div class="page-header">
         <div><span class="header-title" style="font-size:16px; font-weight:800;">📝 Memo Archives</span></div>
         <button class="btn primary" onclick="createNewMemo()">+ 새 메모 (오늘 날짜)</button>
       </div>
+      <div class="memo-filter-bar" id="memo-filter-bar"></div>
       <div class="memo-layout">
         <div class="memo-sidebar" id="memo-list"></div>
         <div class="memo-editor">
@@ -690,6 +756,7 @@
             <input type="text" id="memo-date-input" class="memo-date-input" placeholder="2026년 12월 27일 (일)" oninput="updateCurrentMemo()" />
             <button class="btn danger" onclick="deleteCurrentMemo()" style="padding:4px 8px; font-size:11px;">삭제</button>
           </div>
+          <div class="memo-tag-editor" id="memo-tag-editor"></div>
           <textarea id="memo-content-input" class="memo-textarea" placeholder="여기에 자유롭게 메모를 작성하세요..." oninput="updateCurrentMemo()"></textarea>
         </div>
       </div>
@@ -775,6 +842,7 @@
     const SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const DAY_NAMES = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
     const DAY_KO = ['월','화','수','목','금','토','일'];
+    const DEFAULT_MEMO_TAGS = ['#업무', '#집안일', '#가족', '#건강', '#쇼핑'];
 
     // 2026년 12월 ~ 2027년 12월 (총 13개월)
     const MONTHS = [
@@ -807,6 +875,7 @@
     let currentDetailKey = null;
     let currentFamilyKey = null;
     let currentWeekKeyForDaily = null;
+    let activeMemoFilter = 'ALL';
 
     function getTodayFormatted() {
       const now = new Date();
@@ -817,8 +886,26 @@
       return `${y}년 ${m}월 ${d}일 (${DAY_KO[dow]})`;
     }
 
+    function normalizeTag(raw) {
+      const cleaned = String(raw || '').trim().replace(/^#+/, '').replace(/\s+/g, '');
+      return cleaned ? `#${cleaned}` : '';
+    }
+
+    function getAllMemoTags() {
+      const set = new Set([...DEFAULT_MEMO_TAGS, ...(state.customTags || [])]);
+      (state.memos || []).forEach(m => {
+        if (Array.isArray(m.tags)) m.tags.forEach(t => set.add(t));
+      });
+      return Array.from(set);
+    }
+
     function pushHistory() {
-      historyStack.push(JSON.stringify({ todos: state.todos, weather: state.weather, memos: state.memos }));
+      historyStack.push(JSON.stringify({
+        todos: state.todos,
+        weather: state.weather,
+        memos: state.memos,
+        customTags: state.customTags
+      }));
       if (historyStack.length > 20) historyStack.shift();
     }
 
@@ -831,6 +918,7 @@
       state.todos = prev.todos;
       state.weather = prev.weather;
       if (prev.memos) state.memos = prev.memos;
+      if (prev.customTags) state.customTags = prev.customTags;
       saveState();
       renderAll();
       if (currentDetailKey) renderDetailModalBody();
@@ -907,6 +995,7 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (!Array.isArray(parsed.memos)) parsed.memos = [];
+          if (!Array.isArray(parsed.customTags)) parsed.customTags = [];
           return parsed;
         }
       } catch (e) {}
@@ -914,6 +1003,7 @@
         todos: {},
         weather: {},
         memos: [],
+        customTags: [],
         activeMemoId: null,
         tab: 'monthly',
         monthIdx: 0,
@@ -1029,26 +1119,30 @@
       if (isMemo) renderMemo();
     }
 
-    /* 메모 기능 (상단 오늘 년·월·일 자동 입력) */
+    /* 메모 기능 (상단 오늘 년·월·일 자동 입력 + 기본/수기 카테고리 태그) */
     function ensureMemoExists() {
       if (!Array.isArray(state.memos)) state.memos = [];
+      if (!Array.isArray(state.customTags)) state.customTags = [];
       if (state.memos.length === 0) {
         const id = 'memo-' + Date.now();
-        state.memos.push({ id, dateTitle: getTodayFormatted(), content: '' });
+        state.memos.push({ id, dateTitle: getTodayFormatted(), content: '', tags: [] });
         state.activeMemoId = id;
         saveState();
       } else if (!state.memos.some(m => m.id === state.activeMemoId)) {
         state.activeMemoId = state.memos[0].id;
       }
+      state.memos.forEach(m => { if (!Array.isArray(m.tags)) m.tags = []; });
     }
 
     function createNewMemo() {
       pushHistory();
       const id = 'memo-' + Date.now();
+      const initTags = activeMemoFilter !== 'ALL' ? [activeMemoFilter] : [];
       state.memos.unshift({
         id,
         dateTitle: getTodayFormatted(),
-        content: ''
+        content: '',
+        tags: initTags
       });
       state.activeMemoId = id;
       saveState();
@@ -1071,6 +1165,39 @@
       renderMemoSidebar();
     }
 
+    function toggleTagOnCurrentMemo(tag) {
+      const m = state.memos.find(item => item.id === state.activeMemoId);
+      if (!m) return;
+      if (!Array.isArray(m.tags)) m.tags = [];
+      pushHistory();
+      if (m.tags.includes(tag)) {
+        m.tags = m.tags.filter(t => t !== tag);
+      } else {
+        m.tags.push(tag);
+      }
+      saveState();
+      renderMemo();
+    }
+
+    function addCustomTag() {
+      const inp = document.getElementById('custom-tag-input');
+      const tag = normalizeTag(inp.value);
+      if (!tag) return;
+      pushHistory();
+      if (!Array.isArray(state.customTags)) state.customTags = [];
+      if (!DEFAULT_MEMO_TAGS.includes(tag) && !state.customTags.includes(tag)) {
+        state.customTags.push(tag);
+      }
+      const m = state.memos.find(item => item.id === state.activeMemoId);
+      if (m) {
+        if (!Array.isArray(m.tags)) m.tags = [];
+        if (!m.tags.includes(tag)) m.tags.push(tag);
+      }
+      inp.value = '';
+      saveState();
+      renderMemo();
+    }
+
     function deleteCurrentMemo(skipConfirm = false) {
       if (!state.activeMemoId) return;
       if (!skipConfirm && !confirm('이 메모를 삭제할까요? (되돌리기 버튼으로 복구 가능)')) return;
@@ -1081,10 +1208,78 @@
       renderMemo();
     }
 
+    function renderMemoFilterBar() {
+      const bar = document.getElementById('memo-filter-bar');
+      bar.innerHTML = '';
+      const allTags = getAllMemoTags();
+
+      const allBtn = document.createElement('button');
+      allBtn.className = 'tag-chip' + (activeMemoFilter === 'ALL' ? ' active' : '');
+      allBtn.textContent = '전체';
+      allBtn.onclick = () => { activeMemoFilter = 'ALL'; renderMemo(); };
+      bar.appendChild(allBtn);
+
+      allTags.forEach(tag => {
+        const btn = document.createElement('button');
+        btn.className = 'tag-chip' + (activeMemoFilter === tag ? ' active' : '');
+        btn.textContent = tag;
+        btn.onclick = () => { activeMemoFilter = tag; renderMemo(); };
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderMemoTagEditor() {
+      const editor = document.getElementById('memo-tag-editor');
+      editor.innerHTML = '';
+      const cur = state.memos.find(m => m.id === state.activeMemoId);
+      if (!cur) return;
+      const curTags = cur.tags || [];
+      const allTags = getAllMemoTags();
+
+      allTags.forEach(tag => {
+        const btn = document.createElement('button');
+        btn.className = 'tag-chip' + (curTags.includes(tag) ? ' active' : '');
+        btn.textContent = tag;
+        btn.onclick = () => toggleTagOnCurrentMemo(tag);
+        editor.appendChild(btn);
+      });
+
+      const customRow = document.createElement('div');
+      customRow.className = 'custom-tag-row';
+
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.id = 'custom-tag-input';
+      inp.className = 'custom-tag-input';
+      inp.placeholder = '+ 직접 입력 (예: 병원)';
+      inp.onkeydown = (e) => { if (e.key === 'Enter') addCustomTag(); };
+
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn';
+      addBtn.style.padding = '3px 7px';
+      addBtn.style.fontSize = '11px';
+      addBtn.textContent = '추가';
+      addBtn.onclick = addCustomTag;
+
+      customRow.appendChild(inp);
+      customRow.appendChild(addBtn);
+      editor.appendChild(customRow);
+    }
+
     function renderMemoSidebar() {
       const listEl = document.getElementById('memo-list');
       listEl.innerHTML = '';
-      state.memos.forEach(m => {
+
+      const filtered = activeMemoFilter === 'ALL'
+        ? state.memos
+        : state.memos.filter(m => Array.isArray(m.tags) && m.tags.includes(activeMemoFilter));
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="empty-msg">해당 카테고리의 메모가 없습니다.</div>';
+        return;
+      }
+
+      filtered.forEach(m => {
         const card = document.createElement('div');
         card.className = 'memo-list-item' + (m.id === state.activeMemoId ? ' active' : '');
         card.onclick = () => selectMemo(m.id);
@@ -1092,13 +1287,25 @@
         const dEl = document.createElement('div');
         dEl.className = 'memo-item-date';
         dEl.textContent = m.dateTitle || '(날짜 없음)';
+        card.appendChild(dEl);
+
+        if (Array.isArray(m.tags) && m.tags.length > 0) {
+          const tagsWrap = document.createElement('div');
+          tagsWrap.className = 'memo-item-tags';
+          m.tags.forEach(t => {
+            const span = document.createElement('span');
+            span.className = 'mini-tag';
+            span.textContent = t;
+            tagsWrap.appendChild(span);
+          });
+          card.appendChild(tagsWrap);
+        }
 
         const pEl = document.createElement('div');
         pEl.className = 'memo-item-preview';
         const firstLine = String(m.content || '').split('\n')[0].trim();
         pEl.textContent = firstLine || '내용 없음';
 
-        card.appendChild(dEl);
         card.appendChild(pEl);
         listEl.appendChild(card);
       });
@@ -1106,7 +1313,9 @@
 
     function renderMemo() {
       ensureMemoExists();
+      renderMemoFilterBar();
       renderMemoSidebar();
+      renderMemoTagEditor();
       const cur = state.memos.find(m => m.id === state.activeMemoId);
       if (cur) {
         document.getElementById('memo-date-input').value = cur.dateTitle || getTodayFormatted();
