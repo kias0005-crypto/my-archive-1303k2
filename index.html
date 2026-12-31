@@ -19,7 +19,7 @@
       --family-bg: #fff6f0;
       --family-ink: #b25a2b;
       --family-line: #e3c2ad;
-      --today-neon: #b8f500;
+      --today-neon: #a8eb00;
       --today-bg: #fcffe8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -131,12 +131,20 @@
     .btn.special-btn { color: #6a1b9a; border-color: #6a1b9a; padding: 6px 7px; font-size: 11px; }
     .save-status { font-size: 11px; color: #2e7d32; font-weight: 600; }
 
-    /* 오늘 날짜 형광 강조 (월간 + 데일리 공통) */
+    /* 오늘 날짜 형광 테두리 (가족칸 포함 모든 요소 위에 선명하게 표시) */
     .is-today {
       position: relative;
       z-index: 2;
       background: var(--today-bg) !important;
-      box-shadow: inset 0 0 0 2.5px var(--today-neon), 0 0 8px rgba(184, 245, 0, 0.55);
+    }
+    .is-today::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 3px solid var(--today-neon);
+      box-shadow: inset 0 0 6px rgba(168, 235, 0, 0.45);
+      pointer-events: none;
+      z-index: 5;
     }
     .today-badge {
       display: inline-block;
