@@ -19,6 +19,8 @@
       --family-bg: #fff6f0;
       --family-ink: #b25a2b;
       --family-line: #e3c2ad;
+      --today-neon: #b8f500;
+      --today-bg: #fcffe8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -128,6 +130,26 @@
     .btn.routine-btn { color: #2e7d32; border-color: #2e7d32; padding: 6px 7px; font-size: 11px; }
     .btn.special-btn { color: #6a1b9a; border-color: #6a1b9a; padding: 6px 7px; font-size: 11px; }
     .save-status { font-size: 11px; color: #2e7d32; font-weight: 600; }
+
+    /* 오늘 날짜 형광 강조 (월간 + 데일리 공통) */
+    .is-today {
+      position: relative;
+      z-index: 2;
+      background: var(--today-bg) !important;
+      box-shadow: inset 0 0 0 2.5px var(--today-neon), 0 0 8px rgba(184, 245, 0, 0.55);
+    }
+    .today-badge {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 800;
+      background: #ccff00;
+      color: #222222;
+      padding: 1px 4px;
+      border-radius: 3px;
+      margin-left: auto;
+      flex-shrink: 0;
+      line-height: 1.2;
+    }
 
     /* 먼슬리 (월~일 7칸 고정) */
     .monthly-card {
@@ -701,6 +723,7 @@
       .custom-tag-input { flex: 1; }
       .monthly-main-todo { min-width: 130px; max-width: 165px; padding: 3px 6px; }
       .monthly-main-todo input[type="text"] { font-size: 11px; }
+      .today-badge { font-size: 8px; padding: 1px 3px; }
     }
   </style>
 </head>
@@ -759,7 +782,7 @@
       <button class="btn" id="btn-next-week" onclick="moveWeek(1)">다음 주 ▶</button>
     </div>
 
-    <!-- 먼슬리 뷰 (월~일 7칸 고정 + 아래 1/4 가족칸 + 이달의 메인 할 일 네모 박스) -->
+    <!-- 먼슬리 뷰 (월~일 7칸 고정 + 아래 1/4 가족칸 + 이달의 메인 할 일 + 오늘 형광 테두리) -->
     <div id="view-monthly" class="monthly-card">
       <div class="page-header">
         <div class="page-header-left">
@@ -775,7 +798,7 @@
       <div class="page-footer">Ordinary Archive</div>
     </div>
 
-    <!-- 위클리 뷰 (고정 높이 + 클릭 시 상세창) -->
+    <!-- 위클리 뷰 (고정 높이 + 클릭 시 상세창 + 오늘 형광 테두리) -->
     <div id="view-weekly" class="spread" style="display:none;">
       <div class="page page-left">
         <div class="page-header">
@@ -804,7 +827,7 @@
         <div class="memo-sidebar" id="memo-list"></div>
         <div class="memo-editor">
           <div class="memo-date-header">
-            <input type="text" id="memo-date-input" class="memo-date-input" placeholder="2026년 12월 27일 (일)" oninput="updateCurrentMemo()" />
+            <input type="text" id="memo-date-input" class="memo-date-input" placeholder="2026년 12월 31일 (목)" oninput="updateCurrentMemo()" />
             <button class="btn danger" onclick="deleteCurrentMemo()" style="padding:4px 8px; font-size:11px;">삭제</button>
           </div>
           <div class="memo-tag-editor" id="memo-tag-editor"></div>
@@ -927,6 +950,11 @@
     let currentFamilyKey = null;
     let currentWeekKeyForDaily = null;
     let activeMemoFilter = 'ALL';
+
+    function getTodayKey() {
+      const now = new Date();
+      return dateKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    }
 
     function getTodayFormatted() {
       const now = new Date();
@@ -1673,14 +1701,19 @@
       }
     }
 
-    function createDayLabel(num, holidayName) {
+    function createDayLabel(num, holidayName, isToday = false) {
       const div = document.createElement('div');
       div.className = 'day-label';
+      let html = '';
       if (holidayName) {
-        div.innerHTML = `<span class="holiday-circle">${num}</span><span class="holiday-name">${holidayName}</span>`;
+        html = `<span class="holiday-circle">${num}</span><span class="holiday-name">${holidayName}</span>`;
       } else {
-        div.textContent = num;
+        html = `<span>${num}</span>`;
       }
+      if (isToday) {
+        html += `<span class="today-badge">오늘</span>`;
+      }
+      div.innerHTML = html;
       return div;
     }
 
@@ -1719,22 +1752,23 @@
       return area;
     }
 
-    function buildMonthlyDayContent(y, m, d, maxShow) {
+    function buildMonthlyDayContent(y, m, d, maxShow, isToday = false) {
       const wrap = document.createDocumentFragment();
       const k = dateKey(y, m, d);
       const mainArea = document.createElement('div');
       mainArea.className = 'day-main-area';
-      mainArea.appendChild(createDayLabel(d, HOLIDAYS[k]));
+      mainArea.appendChild(createDayLabel(d, HOLIDAYS[k], isToday));
       mainArea.appendChild(createPreviewList(`m-${k}`, maxShow));
       wrap.appendChild(mainArea);
       wrap.appendChild(createFamilyPreview(`mf-${k}`));
       return wrap;
     }
 
-    /* 먼슬리 렌더링 (월~일 7칸 고정 + 아래 1/4 가족칸 + 이달의 메인 할 일 네모 박스) */
+    /* 먼슬리 렌더링 (월~일 7칸 고정 + 아래 1/4 가족칸 + 이달의 메인 할 일 + 오늘 형광 강조) */
     function renderMonthly() {
       const idx = state.monthIdx || 0;
       const {y, m} = MONTHS[idx];
+      const todayK = getTodayKey();
       document.getElementById('month-select').value = idx;
       document.getElementById('btn-prev-month').disabled = idx === 0;
       document.getElementById('btn-next-month').disabled = idx === MONTHS.length - 1;
@@ -1788,22 +1822,24 @@
 
           const d1 = item[0];
           const k1 = dateKey(y, m, d1);
+          const isToday1 = (k1 === todayK);
           const dow1 = (new Date(y, m - 1, d1).getDay() + 6) % 7;
           const h1 = document.createElement('div');
-          h1.className = 'split-half';
+          h1.className = 'split-half' + (isToday1 ? ' is-today' : '');
           h1.onclick = () => openDetailModal(`m-${k1}`, `${y}년 ${m}월 ${d1}일 (${DAY_KO[dow1]})`, HOLIDAYS[k1] || '', `mf-${k1}`);
-          h1.appendChild(buildMonthlyDayContent(y, m, d1, 1));
+          h1.appendChild(buildMonthlyDayContent(y, m, d1, 1, isToday1));
 
           const divider = document.createElement('div');
           divider.className = 'split-divider';
 
           const d2 = item[1];
           const k2 = dateKey(y, m, d2);
+          const isToday2 = (k2 === todayK);
           const dow2 = (new Date(y, m - 1, d2).getDay() + 6) % 7;
           const h2 = document.createElement('div');
-          h2.className = 'split-half';
+          h2.className = 'split-half' + (isToday2 ? ' is-today' : '');
           h2.onclick = () => openDetailModal(`m-${k2}`, `${y}년 ${m}월 ${d2}일 (${DAY_KO[dow2]})`, HOLIDAYS[k2] || '', `mf-${k2}`);
-          h2.appendChild(buildMonthlyDayContent(y, m, d2, 1));
+          h2.appendChild(buildMonthlyDayContent(y, m, d2, 1, isToday2));
 
           sc.appendChild(h1);
           sc.appendChild(divider);
@@ -1811,19 +1847,22 @@
           cell.appendChild(sc);
         } else if (typeof item === 'number') {
           const k = dateKey(y, m, item);
+          const isToday = (k === todayK);
           const dow = (new Date(y, m - 1, item).getDay() + 6) % 7;
+          if (isToday) cell.classList.add('is-today');
           cell.onclick = () => openDetailModal(`m-${k}`, `${y}년 ${m}월 ${item}일 (${DAY_KO[dow]})`, HOLIDAYS[k] || '', `mf-${k}`);
-          cell.appendChild(buildMonthlyDayContent(y, m, item, 2));
+          cell.appendChild(buildMonthlyDayContent(y, m, item, 2, isToday));
         }
         grid.appendChild(cell);
       }
     }
 
-    /* 위클리 렌더링 (고정 높이 + 클릭 시 상세창) */
+    /* 위클리 렌더링 (고정 높이 + 클릭 시 상세창 + 오늘 형광 강조) */
     function renderWeekly() {
       const [yy, mm, dd] = (state.weekStart || '2026-12-14').split('-').map(Number);
       const start = new Date(yy, mm - 1, dd);
       const end = new Date(yy, mm - 1, dd + 6);
+      const todayK = getTodayKey();
 
       document.getElementById('btn-prev-week').disabled = start <= MIN_WEEK_START;
       document.getElementById('btn-next-week').disabled = start >= MAX_WEEK_START;
@@ -1876,20 +1915,26 @@
         const cm = cur.getMonth() + 1;
         const cd = cur.getDate();
         const k = dateKey(cy, cm, cd);
+        const isToday = (k === todayK);
         const hol = HOLIDAYS[k];
         const container = i < 3 ? leftEl : rightEl;
 
         const box = document.createElement('div');
-        box.className = 'weekly-box';
+        box.className = 'weekly-box' + (isToday ? ' is-today' : '');
         box.onclick = () => openDetailModal(`wd-${k}`, `${cy}년 ${cm}월 ${cd}일 (${DAY_KO[i]}) - 위클리`, hol || '', null, wKey);
 
         const title = document.createElement('div');
         title.className = 'weekly-box-title';
+        let titleHtml = '';
         if (hol) {
-          title.innerHTML = `${DAY_NAMES[i]} <span class="holiday-circle">${cd}</span> <span class="holiday-name">${hol}</span>`;
+          titleHtml = `${DAY_NAMES[i]} <span class="holiday-circle">${cd}</span> <span class="holiday-name">${hol}</span>`;
         } else {
-          title.textContent = `${DAY_NAMES[i]} / ${cd}`;
+          titleHtml = `${DAY_NAMES[i]} / ${cd}`;
         }
+        if (isToday) {
+          titleHtml += `<span class="today-badge">오늘</span>`;
+        }
+        title.innerHTML = titleHtml;
         box.appendChild(title);
 
         const wBar = document.createElement('div');
