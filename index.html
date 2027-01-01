@@ -103,6 +103,27 @@
     .five-photo-prev{width:64px;height:64px;object-fit:cover;border-radius:5px;cursor:pointer;border:1px solid var(--line)}
     #lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9998;align-items:center;justify-content:center;padding:16px}
     #lightbox img{max-width:100%;max-height:90vh;border-radius:6px}
+    /* 한달 트래커 (종이 속지 스타일) */
+    .tr-months{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--soft)}
+    .tr-m-btn{border:none;background:transparent;font-size:12px;font-weight:600;color:var(--muted);padding:4px 7px;border-radius:999px;cursor:pointer}
+    .tr-m-btn.active{background:var(--ink);color:#fff}
+    .tr-list{display:flex;flex-direction:column;gap:12px}
+    .tr-row{display:grid;grid-template-columns:1fr 1.45fr;gap:12px;padding-bottom:12px;border-bottom:1px dashed var(--soft);align-items:stretch}
+    .tr-row:last-child{border-bottom:none;padding-bottom:0}
+    .tr-left{border:1px solid var(--line);background:#faf9f6;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:130px}
+    .tr-left-top{display:flex;align-items:center;justify-content:space-between;gap:4px}
+    .tr-colors{display:flex;gap:4px}
+    .tr-dot{width:13px;height:13px;border-radius:50%;cursor:pointer;border:1.5px solid transparent}
+    .tr-dot.sel{border-color:#000;transform:scale(1.15)}
+    .tr-cnt{font-size:10px;font-weight:700;color:var(--muted)}
+    .tr-ta{flex:1;width:100%;border:none;background:transparent;resize:none;outline:none;font-size:13px;font-weight:600;line-height:1.45;font-family:inherit;color:var(--ink)}
+    .tr-cal{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--soft);border-left:1px solid var(--soft);align-content:start}
+    .tr-dow{text-align:center;font-size:10px;font-weight:700;color:var(--muted);padding:3px 0;border-right:1px solid var(--soft);border-bottom:1px solid var(--soft);background:#faf9f6}
+    .tr-cell{aspect-ratio:1/1;min-height:24px;border-right:1px solid var(--soft);border-bottom:1px solid var(--soft);display:flex;align-items:center;justify-content:center;font-size:10px;color:#888;cursor:pointer;user-select:none;transition:background .1s}
+    .tr-cell.empty{background:#fcfbf9;cursor:default}
+    .tr-cell.checked{color:#fff;font-weight:700}
+    .tr-cell.today-ring{box-shadow:inset 0 0 0 1.8px var(--today-line);font-weight:800;color:#1565c0}
+    .tr-cell.checked.today-ring{color:#fff}
     /* 모달 & 체크리스트 */
     .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:center;justify-content:center;z-index:9000;padding:16px}
     .modal-card{background:var(--paper);border:1.5px solid var(--line);padding:18px;max-width:420px;width:100%;border-radius:8px;max-height:85vh;display:flex;flex-direction:column}
@@ -130,6 +151,7 @@
       .day-cell{height:90px}.preview-item{font-size:9px;padding:1px 2px}.hol-n{display:none}.w-box{height:132px;padding:6px}
       .memo-side{max-height:180px}.ctag-row{margin-left:0;width:100%;margin-top:4px}.ctag-in{flex:1}
       .main-todo{min-width:125px;max-width:165px;padding:3px 6px}.main-todo input[type="text"]{font-size:11px}.today-badge{font-size:8px;padding:1px 3px}
+      .tr-row{grid-template-columns:1fr 1.6fr;gap:8px}.tr-left{min-height:105px;padding:6px}.tr-ta{font-size:12px}
     }
   </style>
 </head>
@@ -149,6 +171,7 @@
       <div class="btn-group">
         <button class="btn active" id="tab-monthly" onclick="switchTab('monthly')">먼슬리</button>
         <button class="btn" id="tab-weekly" onclick="switchTab('weekly')">위클리</button>
+        <button class="btn" id="tab-tracker" onclick="switchTab('tracker')">트래커</button>
         <button class="btn" id="tab-memo" onclick="switchTab('memo')">메모</button>
         <button class="btn" id="tab-five" onclick="switchTab('five')">5년 일기</button>
         <button class="btn primary" onclick="openPhotoModal()">📷 AI 채우기</button>
@@ -166,6 +189,12 @@
       <span id="week-range-label" style="font-size:13px;font-weight:700;"></span>
       <button class="btn" id="btn-next-week" onclick="moveWeek(1)">다음 주 ▶</button>
     </div>
+    <div class="bar nav-bar" id="tracker-nav" style="display:none;">
+      <button class="btn" onclick="moveTrYear(-1)">◀</button>
+      <span id="tr-year-label" style="font-size:14px;font-weight:800;"></span>
+      <button class="btn" onclick="moveTrYear(1)">▶</button>
+      <button class="btn primary" onclick="addTracker()">+ 트래커 추가</button>
+    </div>
     <div class="bar nav-bar" id="five-nav" style="display:none;">
       <button class="btn" onclick="moveFiveDay(-1)">◀ 어제</button>
       <input type="date" id="five-date-picker" class="month-select" onchange="pickFiveDate(this.value)" />
@@ -174,6 +203,7 @@
       <button class="btn info" onclick="openFiveSearch()">🔍 검색</button>
     </div>
 
+    <!-- 먼슬리 -->
     <div id="view-monthly" class="card">
       <div class="page-header">
         <div class="header-left"><span class="month-num" id="m-num">12</span><span class="header-title" id="m-title"></span></div>
@@ -186,6 +216,7 @@
       <div class="page-footer">Ordinary Archive</div>
     </div>
 
+    <!-- 위클리 -->
     <div id="view-weekly" class="card spread" style="display:none;">
       <div class="page page-left">
         <div class="page-header">
@@ -200,6 +231,14 @@
       </div>
     </div>
 
+    <!-- 한달 트래커 -->
+    <div id="view-tracker" class="card" style="display:none;">
+      <div class="tr-months" id="tr-months"></div>
+      <div class="tr-list" id="tr-list"></div>
+      <div class="page-footer">Ordinary Archive · Monthly Tracker</div>
+    </div>
+
+    <!-- 메모 -->
     <div id="view-memo" class="card" style="display:none;">
       <div class="page-header">
         <span class="header-title" style="font-size:16px;font-weight:800;">📝 Memo Archives</span>
@@ -220,7 +259,7 @@
       <div class="page-footer">Ordinary Archive</div>
     </div>
 
-    <!-- 5년 일기 뷰 -->
+    <!-- 5년 일기 -->
     <div id="view-five" class="card" style="display:none;">
       <div class="page-header">
         <div class="header-left"><span class="month-num" id="f-md-title" style="font-size:18px;"></span><span class="header-sub">5-Year Diary (2027~2031)</span></div>
@@ -316,8 +355,10 @@
   </div>
 
   <script>
-    const S_KEY='ordinary_archive_2026_2027_v2', P_KEY='ordinary_archive_pin_v1', A_KEY='ordinary_archive_gemini_api_key', F_KEY='ordinary_archive_5year_v1';
+    const S_KEY='ordinary_archive_2026_2027_v2', P_KEY='ordinary_archive_pin_v1', A_KEY='ordinary_archive_gemini_api_key', F_KEY='ordinary_archive_5year_v1', T_KEY='ordinary_archive_tracker_v1';
     const WEATHERS=['☀️','⛅','☁️','🌧️','❄️','💨'], DEFAULT_TAGS=['#업무','#집안일','#가족','#건강','#쇼핑'], FIVE_YEARS=[2027,2028,2029,2030,2031];
+    const TR_COLORS=['#333333','#c96f4b','#5a8263','#4b79a1','#8c6d9e'];
+    const TR_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'];
     const M_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
     const S_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const D_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], D_KO=['월','화','수','목','금','토','일'];
@@ -332,11 +373,15 @@
     const weekMon=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x;};
 
     let pin='', hist=[], detailCtx=null, memoFilter='ALL', fiveMD={m:new Date().getMonth()+1,d:new Date().getDate()}, fiveModalKey=null;
+    let trYM={y:new Date().getFullYear(),m:new Date().getMonth()+1};
     let state=(()=>{try{const p=JSON.parse(localStorage.getItem(S_KEY)||'{}');return{todos:p.todos||{},weather:p.weather||{},memos:Array.isArray(p.memos)?p.memos:[],customTags:Array.isArray(p.customTags)?p.customTags:[],monthlyMainTodos:p.monthlyMainTodos||{},activeMemoId:p.activeMemoId||null,tab:p.tab||'monthly',monthIdx:p.monthIdx||0,weekStart:p.weekStart||'2026-12-14'};}catch{return{todos:{},weather:{},memos:[],customTags:[],monthlyMainTodos:{},activeMemoId:null,tab:'monthly',monthIdx:0,weekStart:'2026-12-14'};}})();
     let fiveData=(()=>{try{return JSON.parse(localStorage.getItem(F_KEY)||'{}');}catch{return{};}})();
+    let trData=(()=>{try{return JSON.parse(localStorage.getItem(T_KEY)||'{}');}catch{return{};}})();
 
-    function save(){localStorage.setItem(S_KEY,JSON.stringify(state));const n=new Date();$('save-status').textContent=`✓ 자동 저장됨 (${pad2(n.getHours())}:${pad2(n.getMinutes())}:${pad2(n.getSeconds())})`;}
-    function saveFive(){localStorage.setItem(F_KEY,JSON.stringify(fiveData));const n=new Date();$('save-status').textContent=`✓ 자동 저장됨 (${pad2(n.getHours())}:${pad2(n.getMinutes())}:${pad2(n.getSeconds())})`;}
+    function markSaved(){const n=new Date();$('save-status').textContent=`✓ 자동 저장됨 (${pad2(n.getHours())}:${pad2(n.getMinutes())}:${pad2(n.getSeconds())})`;}
+    function save(){localStorage.setItem(S_KEY,JSON.stringify(state));markSaved();}
+    function saveFive(){localStorage.setItem(F_KEY,JSON.stringify(fiveData));markSaved();}
+    function saveTr(){localStorage.setItem(T_KEY,JSON.stringify(trData));markSaved();}
     function pushHist(){hist.push(JSON.stringify({todos:state.todos,weather:state.weather,memos:state.memos,customTags:state.customTags,monthlyMainTodos:state.monthlyMainTodos}));if(hist.length>20)hist.shift();}
     function undo(){if(!hist.length)return alert('되돌릴 이전 기록이 없습니다.');Object.assign(state,JSON.parse(hist.pop()));save();renderAll();if(detailCtx)renderDetail();if($('undone-modal').style.display==='flex')renderUndone();alert('직전 상태로 되돌렸습니다.');}
 
@@ -370,13 +415,15 @@
     /* 탭 & 이동 */
     function switchTab(t){
       state.tab=t;save();
-      ['monthly','weekly','memo','five'].forEach(k=>{
+      ['monthly','weekly','tracker','memo','five'].forEach(k=>{
         $(`tab-${k}`).classList.toggle('active',t===k);
         $(`view-${k}`).style.display=t===k?(k==='weekly'?'grid':'block'):'none';
       });
       $('monthly-nav').style.display=t==='monthly'?'flex':'none';
       $('weekly-nav').style.display=t==='weekly'?'flex':'none';
+      $('tracker-nav').style.display=t==='tracker'?'flex':'none';
       $('five-nav').style.display=t==='five'?'flex':'none';
+      if(t==='tracker')renderTracker();
       if(t==='memo')renderMemo();
       if(t==='five')renderFive();
     }
@@ -395,6 +442,11 @@
 
     /* 지우기 */
     function clearView(){
+      if(state.tab==='tracker'){
+        const mk=`${trYM.y}-${pad2(trYM.m)}`;
+        if(!confirm(`${trYM.y}년 ${trYM.m}월 트래커의 체크 표시를 모두 지울까요?`))return;
+        (trData[mk]||[]).forEach(item=>{item.days={};});saveTr();renderTracker();return;
+      }
       if(state.tab==='five'){
         if(!confirm(`${fiveMD.m}월 ${fiveMD.d}일의 5년 일기 기록만 지울까요?`))return;
         FIVE_YEARS.forEach(y=>{const k=dKey(y,fiveMD.m,fiveMD.d);delete fiveData[k];dbDel(k);});
@@ -415,7 +467,74 @@
       }
       save();renderAll();if(detailCtx)closeDetail();alert('현재 화면이 지워졌습니다.');
     }
-    function clearAll(){if(confirm('저장된 모든 일정을 지울까요? (PIN·API키·메모·5년 일기 유지, 되돌리기 가능)')){pushHist();state.todos={};state.weather={};state.monthlyMainTodos={};save();renderAll();if(detailCtx)renderDetail();if($('undone-modal').style.display==='flex')renderUndone();}}
+    function clearAll(){if(confirm('저장된 모든 일정을 지울까요? (PIN·API키·메모·5년 일기·트래커 유지, 되돌리기 가능)')){pushHist();state.todos={};state.weather={};state.monthlyMainTodos={};save();renderAll();if(detailCtx)renderDetail();if($('undone-modal').style.display==='flex')renderUndone();}}
+
+    /* 한달 트래커 */
+    function trKey(){return `${trYM.y}-${pad2(trYM.m)}`;}
+    function ensureTr(){
+      const mk=trKey();
+      if(!Array.isArray(trData[mk])||!trData[mk].length){
+        trData[mk]=[0,1,2].map(i=>({id:'tr-'+Date.now()+i,title:'',color:TR_COLORS[i],days:{}}));
+        saveTr();
+      }
+    }
+    function moveTrYear(delta){trYM.y+=delta;renderTracker();}
+    function addTracker(){ensureTr();const mk=trKey();trData[mk].push({id:'tr-'+Date.now(),title:'',color:TR_COLORS[trData[mk].length%TR_COLORS.length],days:{}});saveTr();renderTracker();}
+    function delTracker(idx){
+      const mk=trKey();if((trData[mk]||[]).length<=1)return alert('최소 1개의 트래커는 유지됩니다.');
+      if(!confirm('이 트래커를 삭제할까요?'))return;
+      trData[mk].splice(idx,1);saveTr();renderTracker();
+    }
+    function renderTracker(){
+      ensureTr();
+      $('tr-year-label').textContent=`${trYM.y}년`;
+      const mb=$('tr-months');mb.innerHTML='';
+      TR_MONTHS.forEach((lbl,i)=>{
+        const b=el('button','tr-m-btn'+(trYM.m===i+1?' active':''),lbl);
+        b.onclick=()=>{trYM.m=i+1;renderTracker();};
+        mb.appendChild(b);
+      });
+      const list=$('tr-list');list.innerHTML='';
+      const mk=trKey(), items=trData[mk], tk=todayKey();
+      const first=(new Date(trYM.y,trYM.m-1,1).getDay()+6)%7, dim=new Date(trYM.y,trYM.m,0).getDate();
+      const totalCells=Math.ceil((first+dim)/7)*7;
+
+      items.forEach((item,idx)=>{
+        const row=el('div','tr-row');
+        const left=el('div','tr-left');
+        const top=el('div','tr-left-top');
+        const cols=el('div','tr-colors');
+        TR_COLORS.forEach(c=>{
+          const d=el('span','tr-dot'+(item.color===c?' sel':''));d.style.background=c;
+          d.onclick=()=>{item.color=c;saveTr();renderTracker();};
+          cols.appendChild(d);
+        });
+        const cnt=Object.values(item.days||{}).filter(Boolean).length;
+        const rightTop=el('div','',`<span class="tr-cnt">${cnt}/${dim}</span>`);
+        rightTop.style.cssText='display:flex;align-items:center;gap:4px';
+        const del=el('button','del-btn','×');del.onclick=()=>delTracker(idx);
+        rightTop.appendChild(del);
+        top.append(cols,rightTop);
+
+        const ta=el('textarea','tr-ta');ta.placeholder='습관 / 목표 입력...';ta.value=item.title||'';
+        ta.oninput=()=>{item.title=ta.value;saveTr();};
+        left.append(top,ta);
+
+        const cal=el('div','tr-cal');
+        ['M','T','W','T','F','S','S'].forEach(d=>cal.appendChild(el('div','tr-dow',d)));
+        for(let i=0;i<totalCells;i++){
+          const day=i-first+1;
+          if(day<1||day>dim){cal.appendChild(el('div','tr-cell empty'));continue;}
+          const dk=dKey(trYM.y,trYM.m,day), isOn=!!(item.days&&item.days[day]), isT=dk===tk;
+          const cell=el('div','tr-cell'+(isOn?' checked':'')+(isT?' today-ring':''),day);
+          if(isOn)cell.style.background=item.color||TR_COLORS[0];
+          cell.onclick=()=>{item.days=item.days||{};item.days[day]=!item.days[day];saveTr();renderTracker();};
+          cal.appendChild(cell);
+        }
+        row.append(left,cal);
+        list.appendChild(row);
+      });
+    }
 
     /* 공통 미리보기 */
     function appendTodo(k,t,done=false){const c=String(t||'').trim();if(!c)return 0;state.todos[k]=state.todos[k]||[];if(state.todos[k].some(i=>i.text===c))return 0;state.todos[k].push({text:c,done:!!done});return 1;}
