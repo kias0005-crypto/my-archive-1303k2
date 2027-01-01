@@ -73,6 +73,7 @@
     .ico-btn{border:1px solid var(--fam-line);background:#fff;color:var(--ink);padding:4px 6px;border-radius:5px;cursor:pointer;display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:600;transition:all .1s}
     .ico-btn:hover{border-color:var(--ink)}
     .ico-btn.sel{background:var(--ink);color:#fff;border-color:var(--ink)}
+    .item-ico-btn{border:1px dashed var(--fam-line);background:#fff;color:var(--fam-ink);width:20px;height:20px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0}
     /* 위클리 */
     .spread{display:grid;grid-template-columns:1fr 1fr;padding:0}
     .page{padding:14px;display:flex;flex-direction:column}.page-left{border-right:1px solid var(--soft)}
@@ -293,10 +294,10 @@
     </div>
   </div>
 
-  <!-- 가족 아이콘별 모아보기 모달 -->
+  <!-- 가족 아이콘별 모아보기 모달 (미완료만 표시) -->
   <div id="fam-filter-modal" class="modal" onclick="if(event.target===this)closeModal('fam-filter-modal')">
     <div class="modal-card">
-      <div class="modal-title"><span>🏷️ 가족 아이콘 모아보기</span><span id="fam-filter-badge" class="badge" style="background:var(--fam-ink);">0</span></div>
+      <div class="modal-title"><span>🏷️ 가족 모아보기 (미완료)</span><span id="fam-filter-badge" class="badge" style="background:var(--fam-ink);">0</span></div>
       <div class="ico-picker" id="fam-filter-bar" style="margin:0 0 10px;padding:0 0 8px;border-top:none;border-bottom:1px solid var(--soft);"></div>
       <div class="modal-scroll" id="fam-filter-body"></div>
       <div class="modal-actions"><button class="btn" onclick="closeModal('fam-filter-modal')">닫기</button></div>
@@ -386,16 +387,13 @@
     const HOLIDAYS={'2026-12-25':'성탄절','2027-01-01':'신정','2027-02-06':'설날 연휴','2027-02-07':'설날','2027-02-08':'설날 연휴','2027-02-09':'대체휴일','2027-03-01':'삼일절','2027-05-01':'노동절','2027-05-03':'대체휴일','2027-05-05':'어린이날','2027-05-13':'석가탄신일','2027-06-06':'현충일','2027-08-15':'광복절','2027-08-16':'대체휴일','2027-09-14':'추석 연휴','2027-09-15':'추석','2027-09-16':'추석 연휴','2027-10-03':'개천절','2027-10-04':'대체휴일','2027-10-09':'한글날','2027-10-11':'대체휴일','2027-12-25':'성탄절'};
     const MIN_W=new Date(2026,10,30), MAX_W=new Date(2027,11,27);
 
-    /* 사진 속 도장 스타일 미니멀 라인 아이콘 12종 */
+    /* 도장 스타일 미니멀 라인 아이콘 9종 */
     const FAM_ICONS=[
       {id:'hosp',lbl:'병원',p:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 8v8M8 12h8"/>'},
-      {id:'pill',lbl:'약',p:'<rect x="4" y="8" width="16" height="8" rx="4" transform="rotate(-35 12 12)"/><path d="M9.5 9.5l5 5"/>'},
       {id:'meal',lbl:'식사',p:'<path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M16 3v18M16 3c2 0 3 2 3 5s-1 4-3 4"/>'},
-      {id:'cafe',lbl:'카페',p:'<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9zM16 10h2a2 2 0 0 1 0 4h-2M3 20h14"/>'},
       {id:'cake',lbl:'기념일',p:'<rect x="4" y="11" width="16" height="9" rx="2"/><path d="M4 15h16M12 11V7M12 5a1 1 0 1 0 0-2 1 1 0 0 0 0 2z"/>'},
       {id:'cart',lbl:'쇼핑',p:'<path d="M3 4h2l2.5 11h10l2-8H6.5"/><circle cx="9.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>'},
       {id:'car',lbl:'나들이',p:'<path d="M5 13l2-5h10l2 5v5H5v-5z"/><circle cx="8" cy="18" r="1.5"/><circle cx="16" cy="18" r="1.5"/>'},
-      {id:'movie',lbl:'영화',p:'<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9l18-3M7 8.4l2-3.4M13 7.4l2-3.4"/>'},
       {id:'gym',lbl:'운동',p:'<path d="M6 9v6M18 9v6M3 10.5v3M21 10.5v3M6 12h12"/>'},
       {id:'idea',lbl:'아이디어',p:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1 1.2 1 2.1h5c0-.9.3-1.6 1-2.1A6 6 0 0 0 12 3z"/>'},
       {id:'work',lbl:'업무',p:'<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>'},
@@ -655,7 +653,7 @@
       }
     }
 
-    /* 상세 모달 (가족칸 도장 아이콘 선택 포함) */
+    /* 상세 모달 (가족칸 아이콘 선택 시 글씨 유지 + 기존 항목 아이콘 변경 지원) */
     function openDetail(key,title,hol='',famKey=null,wKey=null){detailCtx={key,famKey,wKey};selFamIcon='';$('detail-title').textContent=title;$('detail-hol').textContent=hol;renderDetail();$('detail-modal').style.display='flex';}
     function closeDetail(){$('detail-modal').style.display='none';detailCtx=null;selFamIcon='';renderAll();}
     function buildSec(key,title,ph,isFam,wKey){
@@ -667,7 +665,17 @@
         items.forEach((it,idx)=>{
           const row=el('div','todo-item'), cb=el('input');cb.type='checkbox';cb.checked=!!it.done;
           row.appendChild(cb);
-          if(isFam&&it.icon){const ic=el('span','',iconSvg(it.icon));ic.style.color='var(--fam-ink)';row.appendChild(ic);}
+          if(isFam){
+            const ib=el('button','item-ico-btn',it.icon?iconSvg(it.icon):'+');
+            ib.title='클릭해서 아이콘 변경';
+            ib.onclick=()=>{
+              pushHist();
+              const ids=['',...FAM_ICONS.map(x=>x.id)];
+              const next=selFamIcon&&it.icon!==selFamIcon?selFamIcon:ids[(ids.indexOf(it.icon||'')+1)%ids.length];
+              state.todos[key][idx].icon=next;save();renderDetail();renderAll();
+            };
+            row.appendChild(ib);
+          }
           const tx=el('input','todo-txt'+(it.done?' done':''));tx.value=it.text;
           cb.onchange=()=>{pushHist();state.todos[key][idx].done=cb.checked;tx.classList.toggle('done',cb.checked);save();renderAll();};
           tx.oninput=()=>{state.todos[key][idx].text=tx.value;save();};
@@ -687,7 +695,10 @@
         FAM_ICONS.forEach(ic=>{
           const b=el('button','ico-btn'+(selFamIcon===ic.id?' sel':''),iconSvg(ic.id));
           b.title=ic.lbl;
-          b.onclick=()=>{selFamIcon=(selFamIcon===ic.id?'':ic.id);renderDetail();};
+          b.onclick=()=>{
+            selFamIcon=(selFamIcon===ic.id?'':ic.id);
+            pk.querySelectorAll('.ico-btn').forEach((btn,i)=>btn.classList.toggle('sel',FAM_ICONS[i].id===selFamIcon));
+          };
           pk.appendChild(b);
         });
         sec.appendChild(pk);
@@ -707,7 +718,7 @@
       else b.appendChild(buildSec(key,wKey?'📌 데일리 일정 (+R: Routine / +S: Special)':'📌 일정 / 할 일','새 일정 입력...',false,wKey));
     }
 
-    /* 가족 아이콘별 모아보기 모달 */
+    /* 가족 아이콘별 모아보기 모달 (체크 해제된 미완료 항목만 표시) */
     function openFamFilter(){activeFamFilter='ALL';renderFamFilter();$('fam-filter-modal').style.display='flex';}
     function renderFamFilter(){
       const bar=$('fam-filter-bar'), body=$('fam-filter-body');
@@ -723,7 +734,7 @@
       });
       let total=0;
       Object.keys(state.todos).filter(k=>k.startsWith('mf-')).sort().forEach(k=>{
-        const list=(state.todos[k]||[]).map((it,i)=>({it,i})).filter(x=>activeFamFilter==='ALL'?!!x.it.icon:x.it.icon===activeFamFilter);
+        const list=(state.todos[k]||[]).map((it,i)=>({it,i})).filter(x=>!x.it.done&&(activeFamFilter==='ALL'?!!x.it.icon:x.it.icon===activeFamFilter));
         if(!list.length)return;
         total+=list.length;
         const[y,m,d]=k.slice(3).split('-').map(Number), dow=(new Date(y,m-1,d).getDay()+6)%7;
@@ -731,10 +742,10 @@
         sec.appendChild(el('div','sec-title',`<span>${y}년 ${m}월 ${d}일 (${D_KO[dow]})</span><span>${list.length}건</span>`));
         const lw=el('div','todo-list');
         list.forEach(({it,i})=>{
-          const r=el('div','todo-item'), cb=el('input');cb.type='checkbox';cb.checked=!!it.done;
+          const r=el('div','todo-item'), cb=el('input');cb.type='checkbox';cb.checked=false;
           const ic=el('span','',iconSvg(it.icon));ic.style.color='var(--fam-ink)';
-          const tx=el('input','todo-txt'+(it.done?' done':''));tx.value=it.text;
-          cb.onchange=()=>{pushHist();state.todos[k][i].done=cb.checked;tx.classList.toggle('done',cb.checked);save();renderAll();};
+          const tx=el('input','todo-txt');tx.value=it.text;
+          cb.onchange=()=>{pushHist();state.todos[k][i].done=cb.checked;save();renderFamFilter();renderAll();};
           tx.oninput=()=>{state.todos[k][i].text=tx.value;save();};
           const dl=el('button','del-btn','×');dl.onclick=()=>{pushHist();state.todos[k].splice(i,1);save();renderFamFilter();renderAll();};
           r.append(cb,ic,tx,dl);lw.appendChild(r);
@@ -742,7 +753,7 @@
         sec.appendChild(lw);body.appendChild(sec);
       });
       $('fam-filter-badge').textContent=total;
-      if(!total)body.innerHTML='<div class="empty-msg">해당 아이콘이 들어간 가족 내역이 없습니다.</div>';
+      if(!total)body.innerHTML='<div class="empty-msg">미완료된 가족 내역이 없습니다.</div>';
     }
 
     /* 데일리 미완료 모음 */
