@@ -36,7 +36,7 @@
     .today-badge{font-size:9px;font-weight:700;background:#1976d2;color:#fff;padding:1px 4px;border-radius:3px;margin-left:auto;flex-shrink:0;line-height:1.2}
     /* 카드 & 헤더 */
     .card{background:var(--paper);border:1.5px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.05);padding:12px}
-    .page-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:11px}
+    .page-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:11px;flex-wrap:wrap}
     .header-left{display:flex;align-items:baseline;flex-wrap:wrap;min-width:0}
     .month-num{font-size:20px;font-weight:800;margin-right:6px}.header-title{font-weight:600;font-size:12px}.header-sub{color:var(--muted);font-size:10px}
     .page-footer{text-align:center;font-size:10px;color:var(--muted);margin-top:8px}
@@ -90,6 +90,19 @@
     .memo-tag-ed{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding-bottom:8px;border-bottom:1px dashed var(--soft)}
     .ctag-row{display:flex;gap:4px;margin-left:auto}.ctag-in{width:105px;border:1px solid var(--soft);border-radius:4px;padding:3px 6px;font-size:11px;outline:none;background:#faf9f6}
     .memo-ta{flex:1;width:100%;min-height:280px;border:none;outline:none;resize:vertical;font-size:14px;line-height:1.6;font-family:inherit}
+    /* 5년 다이어리 */
+    .five-list{display:flex;flex-direction:column;gap:8px}
+    .five-card{border:1px solid var(--line);border-radius:6px;padding:10px 12px;background:#fff;cursor:pointer;display:flex;gap:10px;align-items:flex-start;min-height:82px;transition:background .12s}
+    .five-card:hover{background:#f4f2ec}
+    .five-meta{width:54px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;border-right:1px dashed var(--soft);padding-right:8px}
+    .five-yr{font-size:14px;font-weight:800}.five-w{font-size:15px;margin-top:2px;min-height:18px}
+    .five-txt{flex:1;font-size:13px;line-height:1.5;color:var(--ink);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+    .five-txt.empty{color:#aaa;font-size:12px}
+    .five-thumb{width:58px;height:58px;object-fit:cover;border-radius:5px;border:1px solid var(--soft);flex-shrink:0}
+    .five-photo-box{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px;border:1px dashed var(--soft);border-radius:6px;background:#faf9f6}
+    .five-photo-prev{width:64px;height:64px;object-fit:cover;border-radius:5px;cursor:pointer;border:1px solid var(--line)}
+    #lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9998;align-items:center;justify-content:center;padding:16px}
+    #lightbox img{max-width:100%;max-height:90vh;border-radius:6px}
     /* 모달 & 체크리스트 */
     .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:center;justify-content:center;z-index:9000;padding:16px}
     .modal-card{background:var(--paper);border:1.5px solid var(--line);padding:18px;max-width:420px;width:100%;border-radius:8px;max-height:85vh;display:flex;flex-direction:column}
@@ -134,10 +147,11 @@
   <div id="app">
     <div class="bar toolbar">
       <div class="btn-group">
-        <button class="btn active" id="tab-monthly" onclick="switchTab('monthly')">먼슬리 (Monthly)</button>
-        <button class="btn" id="tab-weekly" onclick="switchTab('weekly')">위클리 (Weekly)</button>
-        <button class="btn" id="tab-memo" onclick="switchTab('memo')">메모 (Memo)</button>
-        <button class="btn primary" onclick="openPhotoModal()">📷 사진 자동 채우기</button>
+        <button class="btn active" id="tab-monthly" onclick="switchTab('monthly')">먼슬리</button>
+        <button class="btn" id="tab-weekly" onclick="switchTab('weekly')">위클리</button>
+        <button class="btn" id="tab-memo" onclick="switchTab('memo')">메모</button>
+        <button class="btn" id="tab-five" onclick="switchTab('five')">5년 일기</button>
+        <button class="btn primary" onclick="openPhotoModal()">📷 AI 채우기</button>
       </div>
       <span class="save-status" id="save-status">✓ 자동 저장됨</span>
     </div>
@@ -151,6 +165,13 @@
       <button class="btn" id="btn-prev-week" onclick="moveWeek(-1)">◀ 이전 주</button>
       <span id="week-range-label" style="font-size:13px;font-weight:700;"></span>
       <button class="btn" id="btn-next-week" onclick="moveWeek(1)">다음 주 ▶</button>
+    </div>
+    <div class="bar nav-bar" id="five-nav" style="display:none;">
+      <button class="btn" onclick="moveFiveDay(-1)">◀ 어제</button>
+      <input type="date" id="five-date-picker" class="month-select" onchange="pickFiveDate(this.value)" />
+      <button class="btn" onclick="moveFiveDay(1)">내일 ▶</button>
+      <button class="btn" onclick="setFiveToday()">오늘</button>
+      <button class="btn info" onclick="openFiveSearch()">🔍 검색</button>
     </div>
 
     <div id="view-monthly" class="card">
@@ -199,6 +220,20 @@
       <div class="page-footer">Ordinary Archive</div>
     </div>
 
+    <!-- 5년 일기 뷰 -->
+    <div id="view-five" class="card" style="display:none;">
+      <div class="page-header">
+        <div class="header-left"><span class="month-num" id="f-md-title" style="font-size:18px;"></span><span class="header-sub">5-Year Diary (2027~2031)</span></div>
+        <div class="btn-group">
+          <button class="btn" onclick="exportFiveBackup()">💾 백업</button>
+          <button class="btn" onclick="$('five-import').click()">📂 복원</button>
+          <input type="file" id="five-import" accept=".json" style="display:none" onchange="importFiveBackup(this)" />
+        </div>
+      </div>
+      <div class="five-list" id="five-list"></div>
+      <div class="page-footer">Ordinary Archive · 5-Year</div>
+    </div>
+
     <div class="bar bottom-bar">
       <button class="btn info" onclick="openUndone()">📋 미완료 모음</button>
       <button class="btn" onclick="undo()">↩️ 되돌리기</button>
@@ -228,6 +263,36 @@
     </div>
   </div>
 
+  <!-- 5년 일기 상세 작성 모달 -->
+  <div id="five-modal" class="modal" onclick="if(event.target===this)closeFiveModal()">
+    <div class="modal-card">
+      <div class="modal-title"><span id="five-modal-title"></span></div>
+      <div class="weather-bar" id="five-weather-bar" style="margin-bottom:8px;"></div>
+      <textarea id="five-modal-ta" class="memo-ta" style="min-height:170px;border:1px solid var(--soft);border-radius:6px;padding:8px;" placeholder="오늘의 기록을 남겨보세요..." oninput="saveFiveEntry()"></textarea>
+      <div class="five-photo-box">
+        <img id="five-photo-prev" class="five-photo-prev" style="display:none;" onclick="openLightbox(this.src)" />
+        <div style="flex:1;display:flex;flex-direction:column;gap:5px;">
+          <input type="file" id="five-photo-in" accept="image/*" style="font-size:11px;width:100%;" onchange="attachFivePhoto(this)" />
+          <button class="btn danger" id="five-photo-del" style="display:none;padding:3px 7px;font-size:11px;align-self:flex-start;" onclick="deleteFivePhoto()">사진 삭제</button>
+        </div>
+      </div>
+      <div class="modal-actions"><button class="btn primary" onclick="closeFiveModal()">완료</button></div>
+    </div>
+  </div>
+
+  <!-- 5년 일기 검색 모달 -->
+  <div id="five-search-modal" class="modal" onclick="if(event.target===this)closeModal('five-search-modal')">
+    <div class="modal-card">
+      <div class="modal-title"><span>🔍 5년 일기 검색</span></div>
+      <input type="text" id="five-search-in" class="add-in" style="margin-bottom:8px;" placeholder="검색어 입력..." oninput="runFiveSearch()" />
+      <div class="modal-scroll" id="five-search-res"></div>
+      <div class="modal-actions"><button class="btn" onclick="closeModal('five-search-modal')">닫기</button></div>
+    </div>
+  </div>
+
+  <!-- 사진 크게 보기 -->
+  <div id="lightbox" onclick="this.style.display='none'"><img id="lightbox-img" src="" /></div>
+
   <!-- 사진/PDF AI 모달 -->
   <div id="photo-modal" class="modal" onclick="if(event.target===this)closeModal('photo-modal')">
     <div class="modal-card">
@@ -251,8 +316,8 @@
   </div>
 
   <script>
-    const S_KEY='ordinary_archive_2026_2027_v2', P_KEY='ordinary_archive_pin_v1', A_KEY='ordinary_archive_gemini_api_key';
-    const WEATHERS=['☀️','⛅','☁️','🌧️','❄️','💨'], DEFAULT_TAGS=['#업무','#집안일','#가족','#건강','#쇼핑'];
+    const S_KEY='ordinary_archive_2026_2027_v2', P_KEY='ordinary_archive_pin_v1', A_KEY='ordinary_archive_gemini_api_key', F_KEY='ordinary_archive_5year_v1';
+    const WEATHERS=['☀️','⛅','☁️','🌧️','❄️','💨'], DEFAULT_TAGS=['#업무','#집안일','#가족','#건강','#쇼핑'], FIVE_YEARS=[2027,2028,2029,2030,2031];
     const M_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
     const S_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const D_NAMES=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], D_KO=['월','화','수','목','금','토','일'];
@@ -266,12 +331,20 @@
     const normTag=r=>{const c=String(r||'').trim().replace(/^#+/,'').replace(/\s+/g,'');return c?'#'+c:'';};
     const weekMon=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x;};
 
-    let pin='', hist=[], detailCtx=null, memoFilter='ALL';
+    let pin='', hist=[], detailCtx=null, memoFilter='ALL', fiveMD={m:new Date().getMonth()+1,d:new Date().getDate()}, fiveModalKey=null;
     let state=(()=>{try{const p=JSON.parse(localStorage.getItem(S_KEY)||'{}');return{todos:p.todos||{},weather:p.weather||{},memos:Array.isArray(p.memos)?p.memos:[],customTags:Array.isArray(p.customTags)?p.customTags:[],monthlyMainTodos:p.monthlyMainTodos||{},activeMemoId:p.activeMemoId||null,tab:p.tab||'monthly',monthIdx:p.monthIdx||0,weekStart:p.weekStart||'2026-12-14'};}catch{return{todos:{},weather:{},memos:[],customTags:[],monthlyMainTodos:{},activeMemoId:null,tab:'monthly',monthIdx:0,weekStart:'2026-12-14'};}})();
+    let fiveData=(()=>{try{return JSON.parse(localStorage.getItem(F_KEY)||'{}');}catch{return{};}})();
 
     function save(){localStorage.setItem(S_KEY,JSON.stringify(state));const n=new Date();$('save-status').textContent=`✓ 자동 저장됨 (${pad2(n.getHours())}:${pad2(n.getMinutes())}:${pad2(n.getSeconds())})`;}
+    function saveFive(){localStorage.setItem(F_KEY,JSON.stringify(fiveData));const n=new Date();$('save-status').textContent=`✓ 자동 저장됨 (${pad2(n.getHours())}:${pad2(n.getMinutes())}:${pad2(n.getSeconds())})`;}
     function pushHist(){hist.push(JSON.stringify({todos:state.todos,weather:state.weather,memos:state.memos,customTags:state.customTags,monthlyMainTodos:state.monthlyMainTodos}));if(hist.length>20)hist.shift();}
     function undo(){if(!hist.length)return alert('되돌릴 이전 기록이 없습니다.');Object.assign(state,JSON.parse(hist.pop()));save();renderAll();if(detailCtx)renderDetail();if($('undone-modal').style.display==='flex')renderUndone();alert('직전 상태로 되돌렸습니다.');}
+
+    /* IndexedDB (5년 일기 사진 저장) */
+    const openDB=()=>new Promise((res,rej)=>{const r=indexedDB.open('OrdinaryArchive5Y',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+    const dbOp=async(mode,fn)=>{const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction('photos',mode),req=fn(tx.objectStore('photos'));tx.oncomplete=()=>res(req?.result);tx.onerror=()=>rej(tx.error);});};
+    const dbGet=k=>dbOp('readonly',s=>s.get(k)), dbPut=(k,v)=>dbOp('readwrite',s=>s.put(v,k)), dbDel=k=>dbOp('readwrite',s=>s.delete(k));
+    const dbAll=async()=>{const db=await openDB();return new Promise((res,rej)=>{const out={},tx=db.transaction('photos','readonly'),req=tx.objectStore('photos').openCursor();req.onsuccess=e=>{const c=e.target.result;if(c){out[c.key]=c.value;c.continue();}else res(out);};req.onerror=()=>rej(req.error);});};
 
     /* 키패드 & PIN */
     ['1','2','3','4','5','6','7','8','9','C','0','←'].forEach(k=>{
@@ -297,13 +370,15 @@
     /* 탭 & 이동 */
     function switchTab(t){
       state.tab=t;save();
-      ['monthly','weekly','memo'].forEach(k=>{
+      ['monthly','weekly','memo','five'].forEach(k=>{
         $(`tab-${k}`).classList.toggle('active',t===k);
         $(`view-${k}`).style.display=t===k?(k==='weekly'?'grid':'block'):'none';
       });
       $('monthly-nav').style.display=t==='monthly'?'flex':'none';
       $('weekly-nav').style.display=t==='weekly'?'flex':'none';
+      $('five-nav').style.display=t==='five'?'flex':'none';
       if(t==='memo')renderMemo();
+      if(t==='five')renderFive();
     }
     function setMonth(idx){
       if(idx<0||idx>=MONTHS.length)return;
@@ -320,6 +395,11 @@
 
     /* 지우기 */
     function clearView(){
+      if(state.tab==='five'){
+        if(!confirm(`${fiveMD.m}월 ${fiveMD.d}일의 5년 일기 기록만 지울까요?`))return;
+        FIVE_YEARS.forEach(y=>{const k=dKey(y,fiveMD.m,fiveMD.d);delete fiveData[k];dbDel(k);});
+        saveFive();renderFive();return;
+      }
       if(state.tab==='memo'){if(confirm('현재 메모를 지울까요?'))deleteMemo(true);return;}
       if(state.tab==='weekly'){
         const w=state.weekStart,[y,m,d]=w.split('-').map(Number),s=new Date(y,m-1,d),e=new Date(y,m-1,d+6);
@@ -335,7 +415,7 @@
       }
       save();renderAll();if(detailCtx)closeDetail();alert('현재 화면이 지워졌습니다.');
     }
-    function clearAll(){if(confirm('저장된 모든 일정을 지울까요? (PIN·API키·메모 유지, 되돌리기 가능)')){pushHist();state.todos={};state.weather={};state.monthlyMainTodos={};save();renderAll();if(detailCtx)renderDetail();if($('undone-modal').style.display==='flex')renderUndone();}}
+    function clearAll(){if(confirm('저장된 모든 일정을 지울까요? (PIN·API키·메모·5년 일기 유지, 되돌리기 가능)')){pushHist();state.todos={};state.weather={};state.monthlyMainTodos={};save();renderAll();if(detailCtx)renderDetail();if($('undone-modal').style.display==='flex')renderUndone();}}
 
     /* 공통 미리보기 */
     function appendTodo(k,t,done=false){const c=String(t||'').trim();if(!c)return 0;state.todos[k]=state.todos[k]||[];if(state.todos[k].some(i=>i.text===c))return 0;state.todos[k].push({text:c,done:!!done});return 1;}
@@ -426,10 +506,7 @@
     }
 
     /* 상세 모달 */
-    function openDetail(key,title,hol='',famKey=null,wKey=null){
-      detailCtx={key,famKey,wKey};$('detail-title').textContent=title;$('detail-hol').textContent=hol;
-      renderDetail();$('detail-modal').style.display='flex';
-    }
+    function openDetail(key,title,hol='',famKey=null,wKey=null){detailCtx={key,famKey,wKey};$('detail-title').textContent=title;$('detail-hol').textContent=hol;renderDetail();$('detail-modal').style.display='flex';}
     function closeDetail(){$('detail-modal').style.display='none';detailCtx=null;renderAll();}
     function buildSec(key,title,ph,isFam,wKey){
       const sec=el('div','sec'+(isFam?' fam':''));sec.appendChild(el('div','sec-title',title));
@@ -530,6 +607,82 @@
       const cb=el('button','btn','추가');cb.style.cssText='padding:3px 7px;font-size:11px';cb.onclick=addT;
       cr.append(ci,cb);ed.appendChild(cr);
       $('memo-date-input').value=cur.dateTitle||todayStr();$('memo-content-input').value=cur.content||'';
+    }
+
+    /* 5년 일기 */
+    function moveFiveDay(delta){const d=new Date(2028,fiveMD.m-1,fiveMD.d+delta);fiveMD={m:d.getMonth()+1,d:d.getDate()};renderFive();}
+    function pickFiveDate(v){if(!v)return;const[,m,d]=v.split('-').map(Number);fiveMD={m,d};renderFive();}
+    function setFiveToday(){const n=new Date();fiveMD={m:n.getMonth()+1,d:n.getDate()};renderFive();}
+    async function renderFive(){
+      $('f-md-title').textContent=`${fiveMD.m}월 ${fiveMD.d}일`;
+      $('five-date-picker').value=`${new Date().getFullYear()}-${pad2(fiveMD.m)}-${pad2(fiveMD.d)}`;
+      const list=$('five-list'), tk=todayKey();list.innerHTML='';
+      for(const y of FIVE_YEARS){
+        const k=dKey(y,fiveMD.m,fiveMD.d), ent=fiveData[k]||{text:'',weather:''}, isT=k===tk;
+        const card=el('div','five-card'+(isT?' is-today':''));card.onclick=()=>openFiveModal(k,y);
+        card.appendChild(el('div','five-meta',`<div class="five-yr">${y}</div><div class="five-w">${ent.weather||''}</div>`));
+        const txt=el('div','five-txt'+(ent.text?'':' empty'));txt.textContent=ent.text||'눌러서 기록하기...';card.appendChild(txt);
+        try{const ph=await dbGet(k);if(ph){const im=el('img','five-thumb');im.src=ph;im.onclick=e=>{e.stopPropagation();openLightbox(ph);};card.appendChild(im);}}catch{}
+        list.appendChild(card);
+      }
+    }
+    async function openFiveModal(k,y){
+      fiveModalKey=k;const ent=fiveData[k]||{text:'',weather:''};
+      $('five-modal-title').textContent=`${y}년 ${fiveMD.m}월 ${fiveMD.d}일`;
+      $('five-modal-ta').value=ent.text||'';$('five-photo-in').value='';
+      const wb=$('five-weather-bar');wb.innerHTML='';
+      WEATHERS.forEach(em=>{
+        const b=el('button','w-btn'+(ent.weather===em?' sel':''),em);b.style.fontSize='16px';
+        b.onclick=()=>{fiveData[k]=fiveData[k]||{text:'',weather:''};fiveData[k].weather=fiveData[k].weather===em?'':em;saveFive();openFiveModal(k,y);};
+        wb.appendChild(b);
+      });
+      const ph=await dbGet(k).catch(()=>null);
+      $('five-photo-prev').style.display=ph?'block':'none';if(ph)$('five-photo-prev').src=ph;
+      $('five-photo-del').style.display=ph?'inline-block':'none';
+      $('five-modal').style.display='flex';
+    }
+    function saveFiveEntry(){if(!fiveModalKey)return;fiveData[fiveModalKey]=fiveData[fiveModalKey]||{text:'',weather:''};fiveData[fiveModalKey].text=$('five-modal-ta').value;saveFive();}
+    function closeFiveModal(){$('five-modal').style.display='none';fiveModalKey=null;renderFive();}
+    function openLightbox(src){$('lightbox-img').src=src;$('lightbox').style.display='flex';}
+    function attachFivePhoto(inp){
+      const f=inp.files?.[0];if(!f||!fiveModalKey)return;
+      const img=new Image(), r=new FileReader();
+      r.onload=e=>{img.onload=async()=>{
+        const max=800;let w=img.width,h=img.height;if(w>max||h>max){if(w>h){h=Math.round(h*max/w);w=max;}else{w=Math.round(w*max/h);h=max;}}
+        const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(img,0,0,w,h);
+        const dataUrl=cv.toDataURL('image/jpeg',0.75);
+        await dbPut(fiveModalKey,dataUrl);$('five-photo-prev').src=dataUrl;$('five-photo-prev').style.display='block';$('five-photo-del').style.display='inline-block';
+      };img.src=e.target.result;};
+      r.readAsDataURL(f);
+    }
+    async function deleteFivePhoto(){if(!fiveModalKey)return;await dbDel(fiveModalKey);$('five-photo-prev').style.display='none';$('five-photo-del').style.display='none';$('five-photo-in').value='';}
+    function openFiveSearch(){$('five-search-in').value='';$('five-search-res').innerHTML='<div class="empty-msg">검색어를 입력하세요.</div>';$('five-search-modal').style.display='flex';$('five-search-in').focus();}
+    function runFiveSearch(){
+      const q=$('five-search-in').value.trim().toLowerCase(), box=$('five-search-res');box.innerHTML='';
+      if(!q){box.innerHTML='<div class="empty-msg">검색어를 입력하세요.</div>';return;}
+      const hits=Object.entries(fiveData).filter(([,v])=>String(v.text||'').toLowerCase().includes(q)).sort((a,b)=>b[0].localeCompare(a[0]));
+      if(!hits.length){box.innerHTML='<div class="empty-msg">검색 결과가 없습니다.</div>';return;}
+      hits.forEach(([k,v])=>{
+        const[y,m,d]=k.split('-').map(Number), c=el('div','memo-item');c.style.marginBottom='6px';
+        c.innerHTML=`<div class="memo-item-d">${y}년 ${m}월 ${d}일 ${v.weather||''}</div><div class="memo-item-p">${v.text}</div>`;
+        c.onclick=()=>{fiveMD={m,d};closeModal('five-search-modal');renderFive();};
+        box.appendChild(c);
+      });
+    }
+    async function exportFiveBackup(){
+      const photos=await dbAll().catch(()=>({})), blob=new Blob([JSON.stringify({fiveData,photos})],{type:'application/json'});
+      const a=el('a');a.href=URL.createObjectURL(blob);a.download=`5year_backup_${todayKey()}.json`;a.click();
+    }
+    function importFiveBackup(inp){
+      const f=inp.files?.[0];if(!f)return;
+      const r=new FileReader();r.onload=async e=>{
+        try{
+          const d=JSON.parse(e.target.result);
+          if(d.fiveData){fiveData={...fiveData,...d.fiveData};saveFive();}
+          if(d.photos){for(const[k,v]of Object.entries(d.photos))await dbPut(k,v);}
+          renderFive();alert('5년 일기 백업을 복원했습니다.');
+        }catch{alert('올바른 백업 파일이 아닙니다.');}
+      };r.readAsText(f);inp.value='';
     }
 
     /* 사진 / PDF AI 인식 */
